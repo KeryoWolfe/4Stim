@@ -1,12 +1,18 @@
-Scriptname FourCompanionsQuest extends Quest
+Scriptname FourAffinityQuest extends Quest
 
-; 4Stim Companions: an example mod for 4Stim's Papyrus API (docs/API.md).
+; 4Affinity: an example mod for 4Stim's Papyrus API (docs/API.md).
 ;
 ; When a companion's affinity talk ends (a threshold such as Admiration or
 ; Infatuation was reached and the companion has said their piece), it asks
 ; whether to spend some time together, and on "Yes" starts a 4Stim scene with
 ; the player and the companion. When the player passes the romance check, it
 ; starts the scene straight away (or asks, by the MCM setting).
+;
+; Some affinity talks start the companion's personal quest (Cait's Benign
+; Intervention, Curie's Emergent Behavior, MacCready's Long Road Ahead, Nick's
+; Long Time Coming). Then nothing is offered after the talk; the offer comes
+; once that quest is completed (the owner's call). Other mods can add theirs
+; with RegisterPersonalQuest.
 ;
 ; It doesn't edit any vanilla dialogue or scene: it watches the companion's
 ; affinity actor values (the ones CompanionActorScript sets) and waits until
@@ -21,11 +27,11 @@ Scriptname FourCompanionsQuest extends Quest
 ;                      4stim_actor_orgasm, 4stim_thread_end (Setup)
 ;   FourJSON           GetMetadata, GetActors (OnThreadEnd)
 ;
-; Settings are globals in 4StimCompanions.esp, set in its MCM page.
+; Settings are globals in 4Affinity.esp, set in its MCM page.
 
-; --- Forms in 4StimCompanions.esp (tools/make-companions-plugin.py) ---------
+; --- Forms in 4Affinity.esp (tools/make-affinity-plugin.py) ---------
 
-string PLUGIN = "4StimCompanions.esp" const
+string PLUGIN = "4Affinity.esp" const
 int ID_QUEST = 0x800 const
 int ID_THRESHOLD_OFFER = 0x801 const  ; 0 never, 1 Admiration, 2 Infatuation
 int ID_ROMANCE_MODE = 0x802 const     ; 0 off, 1 ask, 2 start the scene
@@ -45,11 +51,20 @@ Struct CompanionRecord
 	{CA_WantsToTalk was above 0 since the last offer: an affinity talk was queued}
 	int Pending = 0
 	{an offer waiting for the conversation to close: PENDING_...}
+	bool QuestDone = false
+	{their personal quest was completed when last checked}
+EndStruct
+
+; A companion's personal quest started by an affinity talk.
+Struct PersonalQuest
+	ActorBase Who
+	Quest Personal
 EndStruct
 
 int PENDING_NONE = 0 const
 int PENDING_THRESHOLD = 1 const
 int PENDING_ROMANCE = 2 const
+int PENDING_QUEST = 3 const
 
 int TIMER_POLL = 1 const
 float POLL_IDLE = 5.0 const   ; a companion with the player, nothing happening
@@ -58,6 +73,7 @@ int QUIET_TICKS = 2 const     ; seconds out of dialogue before an offer shows
 float MAX_DISTANCE = 2000.0 const
 
 CompanionRecord[] Records
+PersonalQuest[] PersonalQuests
 Actor Watched
 int Quiet = 0
 
@@ -85,6 +101,7 @@ Function Setup()
 	FourModEvents.RegisterForModEvent(self, "4stim_thread_end", "OnThreadEnd")
 	ActiveThread = -1
 	ActiveCompanion = None
+	AddVanillaPersonalQuests()
 	Watch(FollowersScript.GetScript().Companion.GetActorReference())
 	Log("ready, watching " + Watched)
 EndFunction
@@ -169,13 +186,26 @@ float Function Check()
 		rec.Romantic = false  ; they broke up
 	endif
 
+	; The personal quest: offered once it's completed.
+	Quest personal = PersonalQuestOf(who)
+	bool questRunning = personal != None && personal.IsRunning() && !personal.IsCompleted()
+	if personal && !rec.QuestDone && personal.IsCompleted()
+		rec.QuestDone = true
+		if rec.Pending == PENDING_NONE && WantsQuestOffer(romantic)
+			rec.Pending = PENDING_QUEST
+			Log(who + " personal quest " + personal + " completed")
+		endif
+	endif
+
 	; Thresholds: CA_HighestThreshold rises when a major threshold is reached, and
 	; CA_WantsToTalk goes back to 0 when its talk has played (FinishedScene...).
 	float highest = who.GetValue(followers.CA_HighestThreshold)
 	if rec.Pending == PENDING_NONE && highest > rec.OfferedTier && rec.SawTalk && wantsToTalk == 0
 		rec.OfferedTier = highest
 		rec.SawTalk = false
-		if WantsThresholdOffer(ca, highest, romantic)
+		if questRunning
+			Log(who + " threshold talk done at " + highest + ", their quest " + personal + " is running: offered when it's completed")
+		elseif WantsThresholdOffer(ca, highest, romantic)
 			rec.Pending = PENDING_THRESHOLD
 			Log(who + " threshold talk done at " + highest)
 		endif
@@ -195,6 +225,13 @@ float Function Check()
 		Offer(who, kind)
 	endif
 	return POLL_IDLE
+EndFunction
+
+bool Function WantsQuestOffer(bool abRomantic)
+	if Setting(ID_THRESHOLD_OFFER) == 0
+		return false
+	endif
+	return !(Setting(ID_ROMANCED_ONLY) == 1 && !abRomantic)
 EndFunction
 
 bool Function WantsThresholdOffer(CompanionActorScript ca, float afHighest, bool abRomantic)
@@ -261,6 +298,8 @@ Function Offer(Actor akWho, int aiKind)
 		string kind = "threshold"
 		if aiKind == PENDING_ROMANCE
 			kind = "romance"
+		elseif aiKind == PENDING_QUEST
+			kind = "quest"
 		endif
 		StartScene(akWho, kind)
 	endif
@@ -278,7 +317,7 @@ int Function StartScene(Actor akWho, string asKind)
 		Log(akWho + " not eligible (4Stim.log says why)")
 		return -1
 	endif
-	FourThreadBuilder.SetMetadataCSV(builder, "fourcompanions," + asKind)
+	FourThreadBuilder.SetMetadataCSV(builder, "4affinity," + asKind)
 	int thread = FourThreadBuilder.Start(builder)
 	if thread < 0
 		Debug.Notification("4Stim couldn't start the scene.")
@@ -309,7 +348,7 @@ EndFunction
 
 Function OnThreadEnd(string asEventName, string asJson, float afThreadID, Form akSender)
 	string[] metadata = FourJSON.GetMetadata(asJson)
-	if !metadata || metadata.Find("fourcompanions") < 0
+	if !metadata || metadata.Find("4affinity") < 0
 		return  ; not this mod's scene
 	endif
 	Actor[] actors = FourJSON.GetActors(asJson)
@@ -331,15 +370,68 @@ EndFunction
 ; --- Testing -------------------------------------------------------------------
 
 ; The MCM's "Offer now" button, or the console:
-;   cgf "FourCompanionsQuest.TestOffer"
+;   cgf "FourAffinityQuest.TestOffer"
 Function TestOffer() Global
-	FourCompanionsQuest main = Game.GetFormFromFile(0x800, "4StimCompanions.esp") as FourCompanionsQuest
+	FourAffinityQuest main = Game.GetFormFromFile(0x800, "4Affinity.esp") as FourAffinityQuest
 	Actor who = FollowersScript.GetScript().Companion.GetActorReference()
 	if !main || !who
-		Debug.Notification("4Stim Companions: no companion with you.")
+		Debug.Notification("4Affinity: no companion with you.")
 		return
 	endif
 	main.Offer(who, 1)
+EndFunction
+
+; --- Personal quests -----------------------------------------------------------
+
+; The vanilla personal quests an affinity talk starts (read from Fallout4.esm:
+; each companion's COM quest starts them). Far Harbor's Longfellow's cabin
+; quest comes from DLC03MQ02 instead, so it isn't one.
+Function AddVanillaPersonalQuests()
+	AddPersonalQuest(0x079249, 0x1666C5)  ; Cait: COMCaitQuest (Benign Intervention)
+	AddPersonalQuest(0x027686, 0x16454E)  ; Curie: COMCurieQuest (Emergent Behavior)
+	AddPersonalQuest(0x02740E, 0x027411)  ; MacCready: COMMacCreadyQuest (Long Road Ahead)
+	AddPersonalQuest(0x002F24, 0x0229FE)  ; Nick Valentine: MS07c (Long Time Coming)
+EndFunction
+
+Function AddPersonalQuest(int aiActorID, int aiQuestID)
+	RegisterPersonalQuest(Game.GetFormFromFile(aiActorID, "Fallout4.esm") as ActorBase, Game.GetFormFromFile(aiQuestID, "Fallout4.esm") as Quest)
+EndFunction
+
+; For other mods: a companion's quest started by an affinity talk. 4Affinity
+; offers nothing after the talk while it runs, and offers once it's completed.
+;   (Game.GetFormFromFile(0x800, "4Affinity.esp") as FourAffinityQuest).RegisterPersonalQuest(myCompanion, myQuest)
+Function RegisterPersonalQuest(ActorBase akWho, Quest akQuest)
+	if !akWho || !akQuest
+		return
+	endif
+	int i = -1
+	if PersonalQuests
+		i = PersonalQuests.FindStruct("Who", akWho)
+	endif
+	if i >= 0
+		PersonalQuests[i].Personal = akQuest
+		return
+	endif
+	PersonalQuest entry = new PersonalQuest
+	entry.Who = akWho
+	entry.Personal = akQuest
+	if !PersonalQuests
+		PersonalQuests = new PersonalQuest[1]
+		PersonalQuests[0] = entry
+	else
+		PersonalQuests.Add(entry)
+	endif
+EndFunction
+
+Quest Function PersonalQuestOf(Actor akWho)
+	if !PersonalQuests
+		return None
+	endif
+	int i = PersonalQuests.FindStruct("Who", akWho.GetActorBase())
+	if i < 0
+		return None
+	endif
+	return PersonalQuests[i].Personal
 EndFunction
 
 ; --- Helpers -------------------------------------------------------------------
@@ -359,6 +451,8 @@ int Function RecordFor(Actor akWho)
 		rec.Romantic = ca.IsRomantic()
 		rec.OfferedTier = akWho.GetValue(followers.CA_HighestThreshold)
 		rec.SawTalk = akWho.GetValue(followers.CA_WantsToTalk) > 0
+		Quest personal = PersonalQuestOf(akWho)
+		rec.QuestDone = personal != None && personal.IsCompleted()
 		if !Records
 			Records = new CompanionRecord[1]
 			Records[0] = rec
@@ -386,5 +480,5 @@ float Function Max(float a, float b)
 EndFunction
 
 Function Log(string asText)
-	Debug.Trace("[4Stim Companions] " + asText)
+	Debug.Trace("[4Affinity] " + asText)
 EndFunction

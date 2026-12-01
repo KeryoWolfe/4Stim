@@ -1,25 +1,25 @@
 """
-Writes 4StimCompanions.esp, the plugin of the example mod in
-examples/4StimCompanions (docs/EXAMPLE_MOD.md): a light (ESL-flagged) plugin
+Writes 4Affinity.esp, the plugin of the example mod in
+examples/4Affinity (docs/EXAMPLE_MOD.md): a light (ESL-flagged) plugin
 with
 
-  800 QUST FourCompanions                 start game enabled, script FourCompanionsQuest
-  801 GLOB FourCompanions_ThresholdOffer   0 never, 1 Admiration (default), 2 Infatuation
-  802 GLOB FourCompanions_RomanceMode      0 off, 1 ask, 2 start the scene (default)
-  803 GLOB FourCompanions_RomancedOnly     0 (default) / 1
-  804 GLOB FourCompanions_AffinityReward   0 (default): affinity added after a scene
-  805 MESG FourCompanions_Offer            "Yes" / "Not now"
+  800 QUST FourAffinity                   start game enabled, script FourAffinityQuest
+  801 GLOB FourAffinity_ThresholdOffer   0 never, 1 Admiration (default), 2 Infatuation
+  802 GLOB FourAffinity_RomanceMode      0 off, 1 ask, 2 start the scene (default)
+  803 GLOB FourAffinity_RomancedOnly     0 (default) / 1
+  804 GLOB FourAffinity_AffinityReward   0 (default): affinity added after a scene
+  805 MESG FourAffinity_Offer            "Yes" / "Not now"
 
 The script reads its forms with Game.GetFormFromFile, so the quest's script
 has no properties to fill. Record layouts follow xEdit's wbDefinitionsFO4.pas.
 Open the result in xEdit or the Creation Kit once to check it, as with any
 generated plugin.
 
-  python tools/make-companions-plugin.py [out.esp]
+  python tools/make-affinity-plugin.py [out.esp]
 """
 import struct, sys
 
-PLUGIN = 'examples/4StimCompanions/4StimCompanions.esp'
+PLUGIN = 'examples/4Affinity/4Affinity.esp'
 FORM_VERSION = 131
 
 
@@ -77,14 +77,14 @@ def message(local, edid, title, text, buttons):
 
 
 def main(out):
-    quests = [quest(0x800, 'FourCompanions', '4Stim Companions', 'FourCompanionsQuest')]
+    quests = [quest(0x800, 'FourAffinity', '4Affinity', 'FourAffinityQuest')]
     globs = [
-        glob(0x801, 'FourCompanions_ThresholdOffer', 1),
-        glob(0x802, 'FourCompanions_RomanceMode', 2),
-        glob(0x803, 'FourCompanions_RomancedOnly', 0),
-        glob(0x804, 'FourCompanions_AffinityReward', 0),
+        glob(0x801, 'FourAffinity_ThresholdOffer', 1),
+        glob(0x802, 'FourAffinity_RomanceMode', 2),
+        glob(0x803, 'FourAffinity_RomancedOnly', 0),
+        glob(0x804, 'FourAffinity_AffinityReward', 0),
     ]
-    messages = [message(0x805, 'FourCompanions_Offer', '',
+    messages = [message(0x805, 'FourAffinity_Offer', '',
                         'Your companion lingers close, the conversation still hanging in the air.\n\nSpend some time together?',
                         ['Yes', 'Not now'])]
     groups = [('GLOB', globs), ('MESG', messages), ('QUST', quests)]

@@ -1,6 +1,6 @@
 {
-	"modName": "4StimCompanions",
-	"displayName": "4Stim Companions",
+	"modName": "4Affinity",
+	"displayName": "4Affinity",
 	"minMcmVersion": 1,
 	"content": [
 		{
@@ -10,7 +10,7 @@
 		{
 			"text": "Offer a scene at",
 			"type": "dropdown",
-			"help": "When a companion's affinity talk for this threshold (or a higher one) has ended, ask whether to spend some time together. Never turns this off.",
+			"help": "When a companion's affinity talk for this threshold (or a higher one) has ended, or their personal quest is completed, ask whether to spend some time together. Never turns this off.",
 			"valueOptions": {
 				"options": [
 					"Never",
@@ -18,7 +18,7 @@
 					"Infatuation"
 				],
 				"sourceType": "GlobalValue",
-				"sourceForm": "4StimCompanions.esp|801"
+				"sourceForm": "4Affinity.esp|801"
 			}
 		},
 		{
@@ -27,7 +27,7 @@
 			"help": "Only ask after an affinity talk with a companion you're in a romance with.",
 			"valueOptions": {
 				"sourceType": "GlobalValue",
-				"sourceForm": "4StimCompanions.esp|803"
+				"sourceForm": "4Affinity.esp|803"
 			}
 		},
 		{
@@ -45,7 +45,7 @@
 					"Start the scene"
 				],
 				"sourceType": "GlobalValue",
-				"sourceForm": "4StimCompanions.esp|802"
+				"sourceForm": "4Affinity.esp|802"
 			}
 		},
 		{
@@ -61,7 +61,7 @@
 				"max": 100,
 				"step": 5,
 				"sourceType": "GlobalValue",
-				"sourceForm": "4StimCompanions.esp|804"
+				"sourceForm": "4Affinity.esp|804"
 			}
 		},
 		{
@@ -74,7 +74,7 @@
 			"help": "Shows the offer with your current companion now, without waiting for an affinity talk.",
 			"action": {
 				"type": "CallGlobalFunction",
-				"script": "FourCompanionsQuest",
+				"script": "FourAffinityQuest",
 				"function": "TestOffer",
 				"params": []
 			}

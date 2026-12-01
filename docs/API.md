@@ -20,7 +20,7 @@ What other mods can use: OStim NG's Papyrus API scripts with 4Stim's names, scen
 
 The API scripts are named `Four...` (OStim's `O...` prefix; Papyrus names can't start with a digit, so not `4...`). `FourStim.psc` keeps 4Stim's own functions (scene start, excitement, equip objects, furniture...); the scripts above wrap many of them under OStim's names.
 
-**A worked example:** `examples/4StimCompanions` is a complete small mod built on this API: after a companion's affinity talk (or a passed romance check), it offers a scene with them, using `FourThreadBuilder`, `FourActor`, `FourModEvents` and `FourJSON`. Its README walks through the code.
+**A worked example:** `examples/4Affinity` is a complete small mod built on this API: after a companion's affinity talk (or a passed romance check), it offers a scene with them, using `FourThreadBuilder`, `FourActor`, `FourModEvents` and `FourJSON`. Its README walks through the code.
 
 ## Threads
 

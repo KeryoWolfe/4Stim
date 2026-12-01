@@ -10,9 +10,9 @@ Packages a 4Stim build for testers: one mod-manager archive,
 
 and, when its script has been compiled, the API example mod,
 
-  4Stim-Companions-<version>.zip  examples\4StimCompanions (its plugin,
-                       script and MCM page; FourCompanionsQuest.pex from
-                       -CompanionsMod's Scripts folder or -ScriptDirs)
+  4Affinity-<version>.zip  examples\4Affinity (its plugin,
+                       script and MCM page; FourAffinityQuest.pex from
+                       -AffinityMod's Scripts folder or -ScriptDirs)
 
 plus the testers' read-me beside it (docs\BETA.md for -Stage beta, the
 default; docs\ALPHA.md for -Stage alpha), in .\release\.
@@ -43,7 +43,7 @@ param(
     [string]   $Stage        = "beta",
     [string]   $CoreMod      = "D:\Naked Commonwealth\mods\4Stim Core",
     [string]   $TestAnimsMod = "D:\Naked Commonwealth\mods\4Stim Test Anims",
-    [string]   $CompanionsMod = "D:\Naked Commonwealth\mods\4Stim Companions",
+    [string]   $AffinityMod = "D:\Naked Commonwealth\mods\4Affinity",
     [string[]] $ScriptDirs   = @(
         "D:\Naked Commonwealth\overwrite\Scripts",
         "G:\SteamLibrary\steamapps\common\Fallout 4\Data\Scripts",
@@ -200,25 +200,25 @@ Add-Tree $equip $equipRoot "" @("*.bak", "CREDITS.txt")
 # Its credits beside the framework's files, under a name of their own.
 Add-File $equip (Join-Path $equipRoot "CREDITS.txt") "4Stim Equip Objects - CREDITS.txt"
 
-# ---- 4Stim Companions (the API example mod, examples\4StimCompanions) ----
+# ---- 4Affinity (the API example mod, examples\4Affinity) ----
 # Its own archive, packaged when its script has been compiled; skipped with a
 # warning otherwise (it's not part of the framework).
-$companions = New-List
-$companionsRoot = Join-Path $Repo "examples\4StimCompanions"
-$companionsPex = @((Join-Path $CompanionsMod "Scripts")) + $ScriptDirs | ForEach-Object { Join-Path $_ "FourCompanionsQuest.pex" } |
+$affinity = New-List
+$affinityRoot = Join-Path $Repo "examples\4Affinity"
+$affinityPex = @((Join-Path $AffinityMod "Scripts")) + $ScriptDirs | ForEach-Object { Join-Path $_ "FourAffinityQuest.pex" } |
     Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-if ($companionsPex) {
-    Add-File $companions (Join-Path $companionsRoot "4StimCompanions.esp") "4StimCompanions.esp"
-    Add-File $companions $companionsPex "Scripts/FourCompanionsQuest.pex"
-    Add-Tree $companions (Join-Path $companionsRoot "Scripts\Source") "Scripts/Source"
-    Add-Tree $companions (Join-Path $companionsRoot "MCM") "MCM"
-    Add-File $companions (Join-Path $companionsRoot "README.md") "4Stim Companions - ReadMe.md"
+if ($affinityPex) {
+    Add-File $affinity (Join-Path $affinityRoot "4Affinity.esp") "4Affinity.esp"
+    Add-File $affinity $affinityPex "Scripts/FourAffinityQuest.pex"
+    Add-Tree $affinity (Join-Path $affinityRoot "Scripts\Source") "Scripts/Source"
+    Add-Tree $affinity (Join-Path $affinityRoot "MCM") "MCM"
+    Add-File $affinity (Join-Path $affinityRoot "README.md") "4Affinity - ReadMe.md"
 } else {
-    $warnings += "FourCompanionsQuest.pex not found: the 4Stim Companions example isn't packaged (compile it to include it)"
+    $warnings += "FourAffinityQuest.pex not found: the 4Affinity example isn't packaged (compile it to include it)"
 }
 
 # Provenance check: nothing forbidden in any archive.
-foreach ($pair in @(@("4Stim", $core), @("TestAnims", $anims), @("EquipObjects", $equip), @("Companions", $companions))) {
+foreach ($pair in @(@("4Stim", $core), @("TestAnims", $anims), @("EquipObjects", $equip), @("4Affinity", $affinity))) {
     foreach ($e in $pair[1]) {
         if ($e[1] -match $Forbidden) { $problems += "$($pair[0]): $($e[1]) is not allowed in a package (SOURCE_AUDIT.md)" }
         if ($pair[0] -ne "TestAnims" -and $e[1] -match '\.hkx$') { $problems += "$($pair[0]): animation $($e[1]) outside the test pack" }
@@ -239,7 +239,7 @@ Write-Host "4Stim $tag"
 $all = New-List
 foreach ($list in $core, $anims, $equip) { foreach ($e in $list) { [void]$all.Add($e) } }
 Write-Zip (Join-Path $Out "4Stim-$tag.zip") $all
-if ($companions.Count) { Write-Zip (Join-Path $Out "4Stim-Companions-$tag.zip") $companions }
+if ($affinity.Count) { Write-Zip (Join-Path $Out "4Affinity-$tag.zip") $affinity }
 $readme = if ($Stage -eq "beta") { "docs\BETA.md" } else { "docs\ALPHA.md" }
 Copy-Item -LiteralPath (Join-Path $Repo $readme) -Destination (Join-Path $Out "4Stim-$tag-ReadMe.md") -Force
 if ($skippedContent) { Write-Host ("Left out (vampire / tailjob): {0} file(s)" -f $skippedContent.Count) }

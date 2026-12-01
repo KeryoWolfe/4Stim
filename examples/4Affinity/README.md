@@ -1,10 +1,11 @@
-# 4Stim Companions
+# 4Affinity
 
 An example mod for 4Stim's Papyrus API (docs/API.md). It's a small, complete mod you can install and play, and its script shows how another mod starts and follows 4Stim scenes.
 
 **What it does.** It uses the vanilla companion affinity system:
 
 - **After an affinity talk.** When a companion reaches Admiration (or Infatuation, set in the MCM), they come to talk, as in the vanilla game. When that conversation is over, a message asks *"Spend some time together?"* **Yes** starts a 4Stim scene with you and the companion; **Not now** leaves it. Each threshold is offered once per companion.
+- **After a personal quest.** Some affinity talks start the companion's own quest: Cait's *Benign Intervention*, Curie's *Emergent Behavior*, MacCready's *Long Road Ahead*, Nick's *Long Time Coming*. While that quest runs, nothing is offered after the talk; the offer comes once the quest is completed (with the same MCM settings as the threshold offer).
 - **After the romance check.** When you pass the companion's romance (charisma) check, the scene starts as soon as the conversation closes. The MCM can change this to asking first, or to nothing.
 - **Afterwards.** Optionally, the companion gains some affinity if they climaxed (MCM; off by default).
 
@@ -24,31 +25,31 @@ Who can take part is 4Stim's call: a companion 4Stim has no actor type for (a ro
 
 ## Install
 
-Install as a mod (`4StimCompanions.esp`, `Scripts\FourCompanionsQuest.pex`, `MCM\Config\4StimCompanions\config.json`) and enable `4StimCompanions.esp`. It's a light plugin, so it takes no load order slot. It can be added to a game in progress.
+Install as a mod (`4Affinity.esp`, `Scripts\FourAffinityQuest.pex`, `MCM\Config\4Affinity\config.json`) and enable `4Affinity.esp`. It's a light plugin, so it takes no load order slot. It can be added to a game in progress.
 
-## Settings (MCM, "4Stim Companions")
+## Settings (MCM, "4Affinity")
 
 | Setting | Global | Default |
 |---|---|---|
-| Offer a scene at: Never / Admiration / Infatuation | `FourCompanions_ThresholdOffer` | Admiration |
-| Romanced companions only | `FourCompanions_RomancedOnly` | off |
-| When the romance check passes: Nothing / Ask / Start the scene | `FourCompanions_RomanceMode` | Start the scene |
-| Affinity when they climax (0 to 100) | `FourCompanions_AffinityReward` | 0 |
+| Offer a scene at: Never / Admiration / Infatuation | `FourAffinity_ThresholdOffer` | Admiration |
+| Romanced companions only | `FourAffinity_RomancedOnly` | off |
+| When the romance check passes: Nothing / Ask / Start the scene | `FourAffinity_RomanceMode` | Start the scene |
+| Affinity when they climax (0 to 100) | `FourAffinity_AffinityReward` | 0 |
 | Offer a scene now (button) | | |
 
-Without the MCM, set them in the console: `set FourCompanions_RomanceMode to 1`.
+Without the MCM, set them in the console: `set FourAffinity_RomanceMode to 1`.
 
 ## Testing it quickly
 
-- **The offer itself:** use the MCM's **Offer a scene now**, or type `cgf "FourCompanionsQuest.TestOffer"` in the console, with a companion following you.
+- **The offer itself:** use the MCM's **Offer a scene now**, or type `cgf "FourAffinityQuest.TestOffer"` in the console, with a companion following you.
 - **A threshold:** click the companion in the console and run `setav CA_Affinity 740`, then do something they like. The vanilla script checks thresholds when the companion reacts, so that reaction takes them to Admiration (750). Wait for them to come and talk, or talk to them.
 - **Romance:** do the same with `setav CA_Affinity 990` for Infatuation (1000), and pass the charisma check in their talk.
 
-The Papyrus log (`bEnableTrace=1`) has a `[4Stim Companions]` line for each step: watching whom, a talk done, a thread starting, starting, and ending.
+The Papyrus log (`bEnableTrace=1`) has a `[4Affinity]` line for each step: watching whom, a talk done, a thread starting, starting, and ending.
 
 ## For modders: what the script shows
 
-`Scripts\Source\User\FourCompanionsQuest.psc` is commented for reading. The parts that use 4Stim:
+`Scripts\Source\User\FourAffinityQuest.psc` is commented for reading. The parts that use 4Stim:
 
 **Starting a scene** (`StartScene`): build a thread with the player and the companion, tag it with metadata so the end event can recognise it, and start it. 4Stim picks the furniture and the scene, and runs OStim's player start flow, so the scene waits until the conversation has closed.
 
@@ -57,7 +58,7 @@ Actor[] actors = new Actor[2]
 actors[0] = Game.GetPlayer()
 actors[1] = akWho
 int builder = FourThreadBuilder.Create(actors)        ; -1: not eligible
-FourThreadBuilder.SetMetadataCSV(builder, "fourcompanions,romance")
+FourThreadBuilder.SetMetadataCSV(builder, "4affinity,romance")
 int thread = FourThreadBuilder.Start(builder)         ; -1: couldn't start
 ```
 
@@ -72,18 +73,29 @@ FourModEvents.RegisterForModEvent(self, "4stim_thread_end", "OnThreadEnd")
 
 Function OnThreadEnd(string asEventName, string asJson, float afThreadID, Form akSender)
 	string[] metadata = FourJSON.GetMetadata(asJson)
-	if !metadata || metadata.Find("fourcompanions") < 0
+	if !metadata || metadata.Find("4affinity") < 0
 		return  ; someone else's scene
 	endif
 	Actor[] actors = FourJSON.GetActors(asJson)
 EndFunction
 ```
 
+**Personal quests of other companions.** A companion mod whose affinity talk starts a quest can tell 4Affinity, so it waits for that quest instead of offering after the talk:
+
+```papyrus
+FourAffinityQuest affinity = Game.GetFormFromFile(0x800, "4Affinity.esp") as FourAffinityQuest
+if affinity
+	affinity.RegisterPersonalQuest(MyCompanionBase, MyCompanionQuest)
+endif
+```
+
+The four vanilla ones were read from Fallout4.esm: each is started by the companion's `COM...` quest (COMCait, COMCurie, COMMacCready, COMNick). Far Harbor's Longfellow's cabin quest is started by the main quest, not by affinity, so it isn't one.
+
 **Adding a real dialogue option instead.** This mod doesn't touch vanilla dialogue, but a companion mod that has its own topics can offer the scene there: call the same builder code from the topic's end fragment. 4Stim waits for the conversation to close before it places the actors, so starting the scene from a fragment is safe.
 
 **Compiling.** The script imports the vanilla scripts (`CompanionActorScript`, `FollowersScript`, from the Creation Kit's `Scripts\Source\Base`) and 4Stim's API scripts (`Four*.psc`, from 4Stim's `Scripts\Source\User`). Put both folders on the compiler's import path.
 
-**The plugin.** `4StimCompanions.esp` is written by `tools/make-companions-plugin.py` in 4Stim's repository: a start-game-enabled quest with the script, four globals for the settings, and the message. The script reads them with `Game.GetFormFromFile`, so no properties need filling. Edit it in the Creation Kit or xEdit like any plugin.
+**The plugin.** `4Affinity.esp` is written by `tools/make-affinity-plugin.py` in 4Stim's repository: a start-game-enabled quest with the script, four globals for the settings, and the message. The script reads them with `Game.GetFormFromFile`, so no properties need filling. Edit it in the Creation Kit or xEdit like any plugin.
 
 ## Licence
 
