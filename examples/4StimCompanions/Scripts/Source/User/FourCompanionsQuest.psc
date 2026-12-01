@@ -1,0 +1,390 @@
+Scriptname FourCompanionsQuest extends Quest
+
+; 4Stim Companions: an example mod for 4Stim's Papyrus API (docs/API.md).
+;
+; When a companion's affinity talk ends (a threshold such as Admiration or
+; Infatuation was reached and the companion has said their piece), it asks
+; whether to spend some time together, and on "Yes" starts a 4Stim scene with
+; the player and the companion. When the player passes the romance check, it
+; starts the scene straight away (or asks, by the MCM setting).
+;
+; It doesn't edit any vanilla dialogue or scene: it watches the companion's
+; affinity actor values (the ones CompanionActorScript sets) and waits until
+; the conversation has closed. A modder adding a real dialogue option would
+; call StartScene() from the topic's end fragment instead; 4Stim waits for the
+; conversation to close before it places the actors.
+;
+; What it shows of the API:
+;   FourThreadBuilder  Create, SetMetadataCSV, Start (StartScene)
+;   FourActor          GetThreadID (CanStart)
+;   FourModEvents      RegisterForModEvent: 4stim_thread_start,
+;                      4stim_actor_orgasm, 4stim_thread_end (Setup)
+;   FourJSON           GetMetadata, GetActors (OnThreadEnd)
+;
+; Settings are globals in 4StimCompanions.esp, set in its MCM page.
+
+; --- Forms in 4StimCompanions.esp (tools/make-companions-plugin.py) ---------
+
+string PLUGIN = "4StimCompanions.esp" const
+int ID_QUEST = 0x800 const
+int ID_THRESHOLD_OFFER = 0x801 const  ; 0 never, 1 Admiration, 2 Infatuation
+int ID_ROMANCE_MODE = 0x802 const     ; 0 off, 1 ask, 2 start the scene
+int ID_ROMANCED_ONLY = 0x803 const    ; 1: threshold offers only for a romanced companion
+int ID_AFFINITY_REWARD = 0x804 const  ; affinity added when the companion climaxed
+int ID_OFFER_MESSAGE = 0x805 const    ; "Yes" / "Not now"
+
+; --- State -------------------------------------------------------------------
+
+Struct CompanionRecord
+	Actor Who
+	bool Romantic = false
+	{IsRomantic() when last checked}
+	float OfferedTier = 0.0
+	{the highest CA_HighestThreshold already offered for (or there when first seen)}
+	bool SawTalk = false
+	{CA_WantsToTalk was above 0 since the last offer: an affinity talk was queued}
+	int Pending = 0
+	{an offer waiting for the conversation to close: PENDING_...}
+EndStruct
+
+int PENDING_NONE = 0 const
+int PENDING_THRESHOLD = 1 const
+int PENDING_ROMANCE = 2 const
+
+int TIMER_POLL = 1 const
+float POLL_IDLE = 5.0 const   ; a companion with the player, nothing happening
+float POLL_WATCH = 1.0 const  ; in a conversation, or an offer waiting
+int QUIET_TICKS = 2 const     ; seconds out of dialogue before an offer shows
+float MAX_DISTANCE = 2000.0 const
+
+CompanionRecord[] Records
+Actor Watched
+int Quiet = 0
+
+int ActiveThread = -1
+Actor ActiveCompanion
+int CompanionClimaxes = 0
+
+; --- Start-up ----------------------------------------------------------------
+
+Event OnInit()
+	RegisterForRemoteEvent(Game.GetPlayer(), "OnPlayerLoadGame")
+	RegisterForCustomEvent(FollowersScript.GetScript(), "CompanionChange")
+	Setup()
+EndEvent
+
+Event Actor.OnPlayerLoadGame(Actor akSender)
+	Setup()
+EndEvent
+
+Function Setup()
+	; 4Stim's mod event registrations last until a game is loaded, as SKSE's:
+	; register again every load (docs/API.md, "Mod events").
+	FourModEvents.RegisterForModEvent(self, "4stim_thread_start", "OnThreadStart")
+	FourModEvents.RegisterForModEvent(self, "4stim_actor_orgasm", "OnActorOrgasm")
+	FourModEvents.RegisterForModEvent(self, "4stim_thread_end", "OnThreadEnd")
+	ActiveThread = -1
+	ActiveCompanion = None
+	Watch(FollowersScript.GetScript().Companion.GetActorReference())
+	Log("ready, watching " + Watched)
+EndFunction
+
+; --- Which companion -----------------------------------------------------------
+
+Event FollowersScript.CompanionChange(FollowersScript akSender, Var[] akArgs)
+	Actor who = akArgs[0] as Actor
+	bool isNowCompanion = akArgs[1] as bool
+	if isNowCompanion
+		Watch(who)
+	elseif who == Watched
+		Watch(None)
+	endif
+EndEvent
+
+Function Watch(Actor akWho)
+	if Watched && Watched != akWho
+		UnregisterForRemoteEvent(Watched, "OnPlayerDialogueTarget")
+	endif
+	Watched = None
+	Quiet = 0
+	if !(akWho as CompanionActorScript)  ; Dogmeat, a modded follower without affinity
+		CancelTimer(TIMER_POLL)
+		return
+	endif
+	Watched = akWho
+	RecordFor(akWho)
+	RegisterForRemoteEvent(akWho, "OnPlayerDialogueTarget")
+	StartTimer(POLL_IDLE, TIMER_POLL)
+EndFunction
+
+; The player started talking to the companion: check every second until it's over.
+Event ObjectReference.OnPlayerDialogueTarget(ObjectReference akSender)
+	if akSender == Watched
+		Quiet = 0
+		StartTimer(POLL_WATCH, TIMER_POLL)
+	endif
+EndEvent
+
+; --- Watching the affinity values ----------------------------------------------
+
+Event OnTimer(int aiTimerID)
+	if aiTimerID == TIMER_POLL && Watched
+		StartTimer(Check(), TIMER_POLL)
+	endif
+EndEvent
+
+; One look at the companion; returns when to look again.
+float Function Check()
+	Actor who = Watched
+	CompanionActorScript ca = who as CompanionActorScript
+	if !ca || ca.IsDead()
+		return POLL_IDLE
+	endif
+	FollowersScript followers = FollowersScript.GetScript()
+	int i = RecordFor(who)
+	CompanionRecord rec = Records[i]
+
+	float wantsToTalk = who.GetValue(followers.CA_WantsToTalk)
+	if wantsToTalk > 0
+		rec.SawTalk = true
+	endif
+
+	if InDialogue(who)
+		Quiet = 0
+		return POLL_WATCH
+	endif
+	Quiet += 1
+
+	; Romance: RomanceSuccess() sets CA_IsRomantic to 1 once the charisma check passes.
+	bool romantic = ca.IsRomantic()
+	if romantic && !rec.Romantic
+		rec.Romantic = true
+		rec.SawTalk = false
+		rec.OfferedTier = Max(rec.OfferedTier, who.GetValue(followers.CA_HighestThreshold))
+		if Setting(ID_ROMANCE_MODE) > 0
+			rec.Pending = PENDING_ROMANCE
+			Log(who + " romance passed")
+		endif
+	elseif !romantic && rec.Romantic
+		rec.Romantic = false  ; they broke up
+	endif
+
+	; Thresholds: CA_HighestThreshold rises when a major threshold is reached, and
+	; CA_WantsToTalk goes back to 0 when its talk has played (FinishedScene...).
+	float highest = who.GetValue(followers.CA_HighestThreshold)
+	if rec.Pending == PENDING_NONE && highest > rec.OfferedTier && rec.SawTalk && wantsToTalk == 0
+		rec.OfferedTier = highest
+		rec.SawTalk = false
+		if WantsThresholdOffer(ca, highest, romantic)
+			rec.Pending = PENDING_THRESHOLD
+			Log(who + " threshold talk done at " + highest)
+		endif
+	endif
+
+	if rec.Pending == PENDING_NONE
+		return POLL_IDLE
+	endif
+	if Quiet < QUIET_TICKS || !CanStart(who)
+		return POLL_WATCH
+	endif
+	int kind = rec.Pending
+	rec.Pending = PENDING_NONE
+	if kind == PENDING_ROMANCE && Setting(ID_ROMANCE_MODE) == 2
+		StartScene(who, "romance")
+	else
+		Offer(who, kind)
+	endif
+	return POLL_IDLE
+EndFunction
+
+bool Function WantsThresholdOffer(CompanionActorScript ca, float afHighest, bool abRomantic)
+	int mode = Setting(ID_THRESHOLD_OFFER)
+	if mode == 0
+		return false
+	endif
+	if Setting(ID_ROMANCED_ONLY) == 1 && !abRomantic
+		return false
+	endif
+	; A romance the player failed or put off: don't push.
+	if !abRomantic && ca.GetValue(FollowersScript.GetScript().CA_IsRomanceableNow) == 1
+		return false
+	endif
+	float required = ca.InfatuationThreshold.GetValue()
+	if mode == 1
+		required = AdmirationValue(ca)
+	endif
+	return afHighest >= required
+EndFunction
+
+; Admiration is the major threshold just below Infatuation (CA_T2_Admiration in
+; the vanilla companions); read from the companion's own ThresholdData_Array.
+float Function AdmirationValue(CompanionActorScript ca)
+	float top = ca.InfatuationThreshold.GetValue()
+	float best = top
+	bool found = false
+	int i = 0
+	while i < ca.ThresholdData_Array.Length
+		CompanionActorScript:ThresholdData data = ca.ThresholdData_Array[i]
+		if data.IsMajorAffinityThreshold && data.Threshold_Global
+			float value = data.Threshold_Global.GetValue()
+			if value < top && (!found || value > best)
+				best = value
+				found = true
+			endif
+		endif
+		i += 1
+	endwhile
+	return best
+EndFunction
+
+bool Function InDialogue(Actor akWho)
+	Actor player = Game.GetPlayer()
+	return akWho.IsTalking() || akWho.GetDialogueTarget() == player || player.GetDialogueTarget() == akWho
+EndFunction
+
+bool Function CanStart(Actor akWho)
+	Actor player = Game.GetPlayer()
+	if player.IsInCombat() || akWho.IsInCombat() || !akWho.Is3DLoaded()
+		return false
+	endif
+	if akWho.GetDistance(player) > MAX_DISTANCE
+		return false
+	endif
+	return FourActor.GetThreadID(player) < 0 && FourActor.GetThreadID(akWho) < 0
+EndFunction
+
+; --- Offering and starting -----------------------------------------------------
+
+Function Offer(Actor akWho, int aiKind)
+	Message offerMessage = Game.GetFormFromFile(ID_OFFER_MESSAGE, PLUGIN) as Message
+	if offerMessage && offerMessage.Show() == 0
+		string kind = "threshold"
+		if aiKind == PENDING_ROMANCE
+			kind = "romance"
+		endif
+		StartScene(akWho, kind)
+	endif
+EndFunction
+
+; The API call this example is about. asKind goes in the thread's metadata, so
+; the end event can tell this mod's scenes from others.
+int Function StartScene(Actor akWho, string asKind)
+	Actor[] actors = new Actor[2]
+	actors[0] = Game.GetPlayer()
+	actors[1] = akWho
+	int builder = FourThreadBuilder.Create(actors)
+	if builder < 0
+		Debug.Notification("4Stim can't start a scene with your companion.")
+		Log(akWho + " not eligible (4Stim.log says why)")
+		return -1
+	endif
+	FourThreadBuilder.SetMetadataCSV(builder, "fourcompanions," + asKind)
+	int thread = FourThreadBuilder.Start(builder)
+	if thread < 0
+		Debug.Notification("4Stim couldn't start the scene.")
+		Log("Start failed for " + akWho)
+		return -1
+	endif
+	ActiveThread = thread
+	ActiveCompanion = akWho
+	CompanionClimaxes = 0
+	Log("thread " + thread + " starting with " + akWho + " (" + asKind + ")")
+	return thread
+EndFunction
+
+; --- 4Stim's mod events (Functions, not Events: docs/API.md) ------------------
+
+Function OnThreadStart(string asEventName, string asStrArg, float afNumArg, Form akSender)
+	int thread = afNumArg as int
+	if thread == ActiveThread
+		Log("thread " + thread + " started, scene " + FourThread.GetScene(thread))
+	endif
+EndFunction
+
+Function OnActorOrgasm(string asEventName, string asSceneID, float afThreadID, Form akSender)
+	if (afThreadID as int) == ActiveThread && akSender == ActiveCompanion
+		CompanionClimaxes += 1
+	endif
+EndFunction
+
+Function OnThreadEnd(string asEventName, string asJson, float afThreadID, Form akSender)
+	string[] metadata = FourJSON.GetMetadata(asJson)
+	if !metadata || metadata.Find("fourcompanions") < 0
+		return  ; not this mod's scene
+	endif
+	Actor[] actors = FourJSON.GetActors(asJson)
+	Actor who = ActiveCompanion
+	if !who && actors.Length > 1
+		who = actors[1]
+	endif
+	Log("thread " + (afThreadID as int) + " ended, " + who + " climaxed " + CompanionClimaxes + " times")
+	float reward = Setting(ID_AFFINITY_REWARD) as float
+	CompanionActorScript ca = who as CompanionActorScript
+	if ca && reward > 0 && CompanionClimaxes > 0
+		ca.ModAffinity(reward)
+	endif
+	ActiveThread = -1
+	ActiveCompanion = None
+	CompanionClimaxes = 0
+EndFunction
+
+; --- Testing -------------------------------------------------------------------
+
+; The MCM's "Offer now" button, or the console:
+;   cgf "FourCompanionsQuest.TestOffer"
+Function TestOffer() Global
+	FourCompanionsQuest main = Game.GetFormFromFile(0x800, "4StimCompanions.esp") as FourCompanionsQuest
+	Actor who = FollowersScript.GetScript().Companion.GetActorReference()
+	if !main || !who
+		Debug.Notification("4Stim Companions: no companion with you.")
+		return
+	endif
+	main.Offer(who, 1)
+EndFunction
+
+; --- Helpers -------------------------------------------------------------------
+
+int Function RecordFor(Actor akWho)
+	int i = -1
+	if Records
+		i = Records.FindStruct("Who", akWho)
+	endif
+	if i < 0
+		; First time seen (or the mod was installed mid-game): take what's
+		; already there as done, so nothing is offered for the past.
+		CompanionActorScript ca = akWho as CompanionActorScript
+		FollowersScript followers = FollowersScript.GetScript()
+		CompanionRecord rec = new CompanionRecord
+		rec.Who = akWho
+		rec.Romantic = ca.IsRomantic()
+		rec.OfferedTier = akWho.GetValue(followers.CA_HighestThreshold)
+		rec.SawTalk = akWho.GetValue(followers.CA_WantsToTalk) > 0
+		if !Records
+			Records = new CompanionRecord[1]
+			Records[0] = rec
+		else
+			Records.Add(rec)
+		endif
+		i = Records.Length - 1
+	endif
+	return i
+EndFunction
+
+int Function Setting(int aiFormID)
+	GlobalVariable setting = Game.GetFormFromFile(aiFormID, PLUGIN) as GlobalVariable
+	if !setting
+		return 0
+	endif
+	return setting.GetValue() as int
+EndFunction
+
+float Function Max(float a, float b)
+	if a > b
+		return a
+	endif
+	return b
+EndFunction
+
+Function Log(string asText)
+	Debug.Trace("[4Stim Companions] " + asText)
+EndFunction

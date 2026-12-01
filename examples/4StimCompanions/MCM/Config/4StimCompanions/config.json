@@ -1,0 +1,83 @@
+{
+	"modName": "4StimCompanions",
+	"displayName": "4Stim Companions",
+	"minMcmVersion": 1,
+	"content": [
+		{
+			"type": "section",
+			"text": "After an affinity talk"
+		},
+		{
+			"text": "Offer a scene at",
+			"type": "dropdown",
+			"help": "When a companion's affinity talk for this threshold (or a higher one) has ended, ask whether to spend some time together. Never turns this off.",
+			"valueOptions": {
+				"options": [
+					"Never",
+					"Admiration",
+					"Infatuation"
+				],
+				"sourceType": "GlobalValue",
+				"sourceForm": "4StimCompanions.esp|801"
+			}
+		},
+		{
+			"text": "Romanced companions only",
+			"type": "switcher",
+			"help": "Only ask after an affinity talk with a companion you're in a romance with.",
+			"valueOptions": {
+				"sourceType": "GlobalValue",
+				"sourceForm": "4StimCompanions.esp|803"
+			}
+		},
+		{
+			"type": "section",
+			"text": "Romance"
+		},
+		{
+			"text": "When the romance check passes",
+			"type": "dropdown",
+			"help": "After you pass the companion's romance (charisma) check and the conversation ends: start a scene, ask first, or do nothing.",
+			"valueOptions": {
+				"options": [
+					"Nothing",
+					"Ask",
+					"Start the scene"
+				],
+				"sourceType": "GlobalValue",
+				"sourceForm": "4StimCompanions.esp|802"
+			}
+		},
+		{
+			"type": "section",
+			"text": "Afterwards"
+		},
+		{
+			"text": "Affinity when they climax",
+			"type": "slider",
+			"help": "Affinity the companion gains when they climaxed in a scene this mod started. 0 = none.",
+			"valueOptions": {
+				"min": 0,
+				"max": 100,
+				"step": 5,
+				"sourceType": "GlobalValue",
+				"sourceForm": "4StimCompanions.esp|804"
+			}
+		},
+		{
+			"type": "section",
+			"text": "Testing"
+		},
+		{
+			"text": "Offer a scene now",
+			"type": "button",
+			"help": "Shows the offer with your current companion now, without waiting for an affinity talk.",
+			"action": {
+				"type": "CallGlobalFunction",
+				"script": "FourCompanionsQuest",
+				"function": "TestOffer",
+				"params": []
+			}
+		}
+	]
+}

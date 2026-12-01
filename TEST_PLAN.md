@@ -54,6 +54,11 @@ matrix. Results go in TEST_RESULTS.md, one entry per run.
 | 4.1 | Compile `4Stim Core\Scripts\Source\User` with the Creation Kit's compiler. | Every script compiles. |
 | 4.2 | Load a save and run a scene. | No `FourStim…`/`Four…` errors in `Papyrus.0.log`. |
 | 4.3 | An add-on registered for scene events (`FourStim.RegisterForSceneEvents`). | `Scene events: script X registered`; its `FourStim_OnSceneStart` / `End` run. |
+| 4.4 | The API example, 4Stim Companions (`examples/4StimCompanions`): compile `FourCompanionsQuest.psc` against the base scripts and 4Stim's, enable `4StimCompanions.esp`, load a save with a companion following. | `[4Stim Companions] ready, watching <companion>` in `Papyrus.0.log`; the MCM page "4Stim Companions" shows its settings. |
+| 4.5 | 4Stim Companions: MCM **Offer a scene now** (or `cgf "FourCompanionsQuest.TestOffer"`), Yes. | A scene with the player and the companion starts (`FourThreadBuilder`); `thread 0 starting`, then `thread 0 started, scene ...` (`4stim_thread_start`). At the end, `thread 0 ended, ... climaxed N times`, N matching the companion's climaxes (`4stim_actor_orgasm`, `4stim_thread_end`, `FourJSON`). Not now: nothing starts. |
+| 4.6 | 4Stim Companions: `setav CA_Affinity 740` on the companion, something they like, then their Admiration talk. | Once the conversation has closed (not during it), "Spend some time together?". Asked once; talking to them again doesn't ask again. |
+| 4.7 | 4Stim Companions: their Infatuation talk, passing the romance check. | The scene starts once the conversation has closed (Romance: Start the scene), or asks (Ask). Failing the check, or "maybe later": nothing. |
+| 4.8 | 4Stim Companions: save during its scene, load. | No `[4Stim Companions]` errors; the next offer works (mod events registered again on load). |
 
 ### 5. Actor validation
 

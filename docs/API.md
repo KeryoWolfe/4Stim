@@ -20,6 +20,8 @@ What other mods can use: OStim NG's Papyrus API scripts with 4Stim's names, scen
 
 The API scripts are named `Four...` (OStim's `O...` prefix; Papyrus names can't start with a digit, so not `4...`). `FourStim.psc` keeps 4Stim's own functions (scene start, excitement, equip objects, furniture...); the scripts above wrap many of them under OStim's names.
 
+**A worked example:** `examples/4StimCompanions` is a complete small mod built on this API: after a companion's affinity talk (or a passed romance check), it offers a scene with them, using `FourThreadBuilder`, `FourActor`, `FourModEvents` and `FourJSON`. Its README walks through the code.
+
 ## Threads
 
 A thread is a running scene. The player's scene is thread **0**, as OStim's player thread; scenes without the player get **1, 2, 3...** in the order they start (OStim counts them from 1 too). `FourActor.GetThreadID(akActor)` gives an actor's thread (-1 if none).
