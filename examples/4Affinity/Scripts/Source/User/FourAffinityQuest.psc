@@ -19,9 +19,11 @@ Scriptname FourAffinityQuest extends Quest
 ; a 25% chance and Infatuation is every time.
 ;
 ; Companions can be left out: "Never with them" on the offer, or the MCM's
-; switch for the current companion. Any actor with CompanionActorScript
-; counts, so modded companions on the vanilla affinity system are included
-; (and can be left out) the same way.
+; Companions page, which lists them split into female and male, with a switch
+; each, and can limit 4Affinity to female or male companions only. The vanilla
+; companions (and the DLC ones installed) are listed from the start; any other
+; actor with CompanionActorScript (a modded companion on the vanilla affinity
+; system) is added the first time they're your companion.
 ;
 ; It doesn't edit any vanilla dialogue or scene: it watches the companion's
 ; affinity actor values (the ones CompanionActorScript sets) and waits until
@@ -48,6 +50,8 @@ int ID_ROMANCED_ONLY = 0x803 const    ; 1: threshold offers only for a romanced 
 int ID_AFFINITY_REWARD = 0x804 const  ; affinity added when the companion climaxed
 int ID_OFFER_MESSAGE = 0x805 const    ; "Yes" / "Not now"
 int ID_SLEEP_MODE = 0x806 const       ; after sleeping: 0 off, 1 any companion, 2 romanced only
+int ID_WHO = 0x807 const              ; 0 everyone, 1 female companions only, 2 male only
+int SLOTS = 16 const                  ; rows per list on the MCM's Companions page
 
 ; --- State -------------------------------------------------------------------
 
@@ -87,6 +91,7 @@ int QUIET_TICKS = 2 const     ; seconds out of dialogue before an offer shows
 float MAX_DISTANCE = 2000.0 const
 
 CompanionRecord[] Records
+Actor[] FemaleOverrides  ; listed as female though their base isn't (Ada, a robot)
 PersonalQuest[] PersonalQuests
 Actor Watched
 Actor SleepCompanion
@@ -120,6 +125,7 @@ Function Setup()
 	ActiveCompanion = None
 	SleepCompanion = None
 	AddVanillaPersonalQuests()
+	AddVanillaCompanions()
 	Watch(FollowersScript.GetScript().Companion.GetActorReference())
 	Log("ready, watching " + Watched)
 EndFunction
@@ -178,7 +184,7 @@ Event OnPlayerSleepStop(bool abInterrupted, ObjectReference akBed)
 	endif
 	CompanionActorScript ca = Watched as CompanionActorScript
 	int mode = Setting(ID_SLEEP_MODE)
-	if !ca || mode == 0 || (mode == 2 && !ca.IsRomantic()) || IsExcluded(Watched)
+	if !ca || mode == 0 || (mode == 2 && !ca.IsRomantic()) || !IsAllowed(Watched)
 		return
 	endif
 	float chance = SleepChance(ca)
@@ -280,7 +286,7 @@ float Function Check()
 		endif
 	endif
 
-	if rec.Pending != PENDING_NONE && rec.Excluded
+	if rec.Pending != PENDING_NONE && !IsAllowed(who)
 		Log(who + " is left out: no offer")
 		rec.Pending = PENDING_NONE
 	endif
@@ -459,14 +465,77 @@ Function TestOffer() Global
 		Debug.Notification("4Affinity: no companion with you.")
 		return
 	endif
-	if main.IsExcluded(who)
-		Debug.Notification("4Affinity: " + main.NameOf(who) + " is left out (MCM, Companions).")
+	if !main.IsAllowed(who)
+		Debug.Notification("4Affinity: " + main.NameOf(who) + " is left out (MCM, Companions page).")
 		return
 	endif
 	main.Offer(who, 1)
 EndFunction
 
 ; --- Leaving companions out ---------------------------------------------------
+
+; Not left out, and passing the female/male only setting.
+bool Function IsAllowed(Actor akWho)
+	if !akWho || IsExcluded(akWho)
+		return false
+	endif
+	int who = Setting(ID_WHO)
+	if who == 1
+		return IsFemale(akWho)
+	elseif who == 2
+		return !IsFemale(akWho)
+	endif
+	return true
+EndFunction
+
+bool Function IsFemale(Actor akWho)
+	if FemaleOverrides && FemaleOverrides.Find(akWho) >= 0
+		return true
+	endif
+	ActorBase base = akWho.GetLeveledActorBase()
+	return base != None && base.GetSex() == 1
+EndFunction
+
+; The vanilla and DLC companions (references read from the masters), so the
+; Companions page lists them before you've met them.
+Function AddVanillaCompanions()
+	AddCompanion(0x002F1F, "Fallout4.esm")      ; Piper
+	AddCompanion(0x079305, "Fallout4.esm")      ; Cait
+	AddCompanion(0x102249, "Fallout4.esm")      ; Curie
+	AddCompanion(0x002F25, "Fallout4.esm")      ; Nick Valentine
+	AddCompanion(0x02A8A7, "Fallout4.esm")      ; MacCready
+	AddCompanion(0x01A4D7, "Fallout4.esm")      ; Preston Garvey
+	AddCompanion(0x022615, "Fallout4.esm")      ; Hancock
+	AddCompanion(0x050976, "Fallout4.esm")      ; Deacon
+	AddCompanion(0x05DE4D, "Fallout4.esm")      ; Paladin Danse
+	AddCompanion(0x03F2BB, "Fallout4.esm")      ; Strong
+	AddCompanion(0x0E210A, "Fallout4.esm")      ; X6-88
+	AddCompanion(0x01CA7D, "Fallout4.esm")      ; Codsworth
+	AddCompanion(0x014602, "DLCCoast.esm")      ; Old Longfellow
+	AddCompanion(0x00A5B1, "DLCNukaWorld.esm")  ; Gage
+	Actor ada = AddCompanion(0x00FF12, "DLCRobot.esm")
+	if ada
+		; Ada's base is flagged male (a robot); she's listed as female, as she's voiced.
+		if !FemaleOverrides
+			FemaleOverrides = new Actor[1]
+			FemaleOverrides[0] = ada
+		elseif FemaleOverrides.Find(ada) < 0
+			FemaleOverrides.Add(ada)
+		endif
+	endif
+EndFunction
+
+Actor Function AddCompanion(int aiRefID, string asPlugin)
+	if !Game.IsPluginInstalled(asPlugin)
+		return None
+	endif
+	Actor who = Game.GetFormFromFile(aiRefID, asPlugin) as Actor
+	if who as CompanionActorScript
+		RecordFor(who)
+		return who
+	endif
+	return None
+EndFunction
 
 bool Function IsExcluded(Actor akWho)
 	if !akWho || !Records
@@ -488,7 +557,7 @@ Function SetExcluded(Actor akWho, bool abExcluded)
 	Log(akWho + " left out: " + abExcluded)
 EndFunction
 
-; The MCM's Companions section (MCM\Config\4Affinity\config.json). MCM reads
+; The MCM's Companions page (MCM\Config\4Affinity\config.json). MCM reads
 ; these when the page opens, so they're about whoever is your companion then.
 
 ; "Current companion: Piper, affinity 250 (25%)"
@@ -508,7 +577,7 @@ EndProperty
 bool Property CurrentIncluded
 	bool Function Get()
 		Actor who = CurrentCompanion()
-		return who != None && !IsExcluded(who)
+		return who != None && !IsExcluded(who)  ; the switch: their own choice, not the female/male setting
 	EndFunction
 	Function Set(bool abIncluded)
 		Actor who = CurrentCompanion()
@@ -550,6 +619,474 @@ Function IncludeAll()
 	Var[] noArgs
 	Utility.CallGlobalFunction("MCM", "RefreshMenu", noArgs)
 EndFunction
+
+; The lists: F1..F16 for female companions, M1..M16 for male, in the order
+; 4Affinity met them. MCM reads a property per row (F3Text, F3Included), as
+; its pages can't list things themselves.
+
+; The record of the aiSlot-th (from 1) female or male companion, or -1.
+int Function SlotRecord(bool abFemale, int aiSlot)
+	int seen = 0
+	int i = 0
+	while Records && i < Records.Length
+		Actor who = Records[i].Who
+		if who && IsFemale(who) == abFemale
+			seen += 1
+			if seen == aiSlot
+				return i
+			endif
+		endif
+		i += 1
+	endwhile
+	return -1
+EndFunction
+
+; "Piper: affinity 250 (25%), romanced" or "-" for an empty row.
+string Function SlotText(bool abFemale, int aiSlot)
+	int i = SlotRecord(abFemale, aiSlot)
+	if i < 0
+		return "-"
+	endif
+	Actor who = Records[i].Who
+	CompanionActorScript ca = who as CompanionActorScript
+	string text = NameOf(who) + ": affinity " + (who.GetValue(FollowersScript.GetScript().CA_Affinity) as int) + " (" + (SleepChance(ca) as int) + "%)"
+	if ca.IsRomantic()
+		text += ", romanced"
+	endif
+	if ca.IsDead()
+		text += ", dead"
+	endif
+	return text
+EndFunction
+
+bool Function SlotIncluded(bool abFemale, int aiSlot)
+	int i = SlotRecord(abFemale, aiSlot)
+	return i >= 0 && !Records[i].Excluded
+EndFunction
+
+Function SetSlotIncluded(bool abFemale, int aiSlot, bool abIncluded)
+	int i = SlotRecord(abFemale, aiSlot)
+	if i >= 0
+		SetExcluded(Records[i].Who, !abIncluded)
+	endif
+EndFunction
+
+string Property F1Text
+	string Function Get()
+		return SlotText(true, 1)
+	EndFunction
+EndProperty
+bool Property F1Included
+	bool Function Get()
+		return SlotIncluded(true, 1)
+	EndFunction
+	Function Set(bool abValue)
+		SetSlotIncluded(true, 1, abValue)
+	EndFunction
+EndProperty
+string Property F2Text
+	string Function Get()
+		return SlotText(true, 2)
+	EndFunction
+EndProperty
+bool Property F2Included
+	bool Function Get()
+		return SlotIncluded(true, 2)
+	EndFunction
+	Function Set(bool abValue)
+		SetSlotIncluded(true, 2, abValue)
+	EndFunction
+EndProperty
+string Property F3Text
+	string Function Get()
+		return SlotText(true, 3)
+	EndFunction
+EndProperty
+bool Property F3Included
+	bool Function Get()
+		return SlotIncluded(true, 3)
+	EndFunction
+	Function Set(bool abValue)
+		SetSlotIncluded(true, 3, abValue)
+	EndFunction
+EndProperty
+string Property F4Text
+	string Function Get()
+		return SlotText(true, 4)
+	EndFunction
+EndProperty
+bool Property F4Included
+	bool Function Get()
+		return SlotIncluded(true, 4)
+	EndFunction
+	Function Set(bool abValue)
+		SetSlotIncluded(true, 4, abValue)
+	EndFunction
+EndProperty
+string Property F5Text
+	string Function Get()
+		return SlotText(true, 5)
+	EndFunction
+EndProperty
+bool Property F5Included
+	bool Function Get()
+		return SlotIncluded(true, 5)
+	EndFunction
+	Function Set(bool abValue)
+		SetSlotIncluded(true, 5, abValue)
+	EndFunction
+EndProperty
+string Property F6Text
+	string Function Get()
+		return SlotText(true, 6)
+	EndFunction
+EndProperty
+bool Property F6Included
+	bool Function Get()
+		return SlotIncluded(true, 6)
+	EndFunction
+	Function Set(bool abValue)
+		SetSlotIncluded(true, 6, abValue)
+	EndFunction
+EndProperty
+string Property F7Text
+	string Function Get()
+		return SlotText(true, 7)
+	EndFunction
+EndProperty
+bool Property F7Included
+	bool Function Get()
+		return SlotIncluded(true, 7)
+	EndFunction
+	Function Set(bool abValue)
+		SetSlotIncluded(true, 7, abValue)
+	EndFunction
+EndProperty
+string Property F8Text
+	string Function Get()
+		return SlotText(true, 8)
+	EndFunction
+EndProperty
+bool Property F8Included
+	bool Function Get()
+		return SlotIncluded(true, 8)
+	EndFunction
+	Function Set(bool abValue)
+		SetSlotIncluded(true, 8, abValue)
+	EndFunction
+EndProperty
+string Property F9Text
+	string Function Get()
+		return SlotText(true, 9)
+	EndFunction
+EndProperty
+bool Property F9Included
+	bool Function Get()
+		return SlotIncluded(true, 9)
+	EndFunction
+	Function Set(bool abValue)
+		SetSlotIncluded(true, 9, abValue)
+	EndFunction
+EndProperty
+string Property F10Text
+	string Function Get()
+		return SlotText(true, 10)
+	EndFunction
+EndProperty
+bool Property F10Included
+	bool Function Get()
+		return SlotIncluded(true, 10)
+	EndFunction
+	Function Set(bool abValue)
+		SetSlotIncluded(true, 10, abValue)
+	EndFunction
+EndProperty
+string Property F11Text
+	string Function Get()
+		return SlotText(true, 11)
+	EndFunction
+EndProperty
+bool Property F11Included
+	bool Function Get()
+		return SlotIncluded(true, 11)
+	EndFunction
+	Function Set(bool abValue)
+		SetSlotIncluded(true, 11, abValue)
+	EndFunction
+EndProperty
+string Property F12Text
+	string Function Get()
+		return SlotText(true, 12)
+	EndFunction
+EndProperty
+bool Property F12Included
+	bool Function Get()
+		return SlotIncluded(true, 12)
+	EndFunction
+	Function Set(bool abValue)
+		SetSlotIncluded(true, 12, abValue)
+	EndFunction
+EndProperty
+string Property F13Text
+	string Function Get()
+		return SlotText(true, 13)
+	EndFunction
+EndProperty
+bool Property F13Included
+	bool Function Get()
+		return SlotIncluded(true, 13)
+	EndFunction
+	Function Set(bool abValue)
+		SetSlotIncluded(true, 13, abValue)
+	EndFunction
+EndProperty
+string Property F14Text
+	string Function Get()
+		return SlotText(true, 14)
+	EndFunction
+EndProperty
+bool Property F14Included
+	bool Function Get()
+		return SlotIncluded(true, 14)
+	EndFunction
+	Function Set(bool abValue)
+		SetSlotIncluded(true, 14, abValue)
+	EndFunction
+EndProperty
+string Property F15Text
+	string Function Get()
+		return SlotText(true, 15)
+	EndFunction
+EndProperty
+bool Property F15Included
+	bool Function Get()
+		return SlotIncluded(true, 15)
+	EndFunction
+	Function Set(bool abValue)
+		SetSlotIncluded(true, 15, abValue)
+	EndFunction
+EndProperty
+string Property F16Text
+	string Function Get()
+		return SlotText(true, 16)
+	EndFunction
+EndProperty
+bool Property F16Included
+	bool Function Get()
+		return SlotIncluded(true, 16)
+	EndFunction
+	Function Set(bool abValue)
+		SetSlotIncluded(true, 16, abValue)
+	EndFunction
+EndProperty
+string Property M1Text
+	string Function Get()
+		return SlotText(false, 1)
+	EndFunction
+EndProperty
+bool Property M1Included
+	bool Function Get()
+		return SlotIncluded(false, 1)
+	EndFunction
+	Function Set(bool abValue)
+		SetSlotIncluded(false, 1, abValue)
+	EndFunction
+EndProperty
+string Property M2Text
+	string Function Get()
+		return SlotText(false, 2)
+	EndFunction
+EndProperty
+bool Property M2Included
+	bool Function Get()
+		return SlotIncluded(false, 2)
+	EndFunction
+	Function Set(bool abValue)
+		SetSlotIncluded(false, 2, abValue)
+	EndFunction
+EndProperty
+string Property M3Text
+	string Function Get()
+		return SlotText(false, 3)
+	EndFunction
+EndProperty
+bool Property M3Included
+	bool Function Get()
+		return SlotIncluded(false, 3)
+	EndFunction
+	Function Set(bool abValue)
+		SetSlotIncluded(false, 3, abValue)
+	EndFunction
+EndProperty
+string Property M4Text
+	string Function Get()
+		return SlotText(false, 4)
+	EndFunction
+EndProperty
+bool Property M4Included
+	bool Function Get()
+		return SlotIncluded(false, 4)
+	EndFunction
+	Function Set(bool abValue)
+		SetSlotIncluded(false, 4, abValue)
+	EndFunction
+EndProperty
+string Property M5Text
+	string Function Get()
+		return SlotText(false, 5)
+	EndFunction
+EndProperty
+bool Property M5Included
+	bool Function Get()
+		return SlotIncluded(false, 5)
+	EndFunction
+	Function Set(bool abValue)
+		SetSlotIncluded(false, 5, abValue)
+	EndFunction
+EndProperty
+string Property M6Text
+	string Function Get()
+		return SlotText(false, 6)
+	EndFunction
+EndProperty
+bool Property M6Included
+	bool Function Get()
+		return SlotIncluded(false, 6)
+	EndFunction
+	Function Set(bool abValue)
+		SetSlotIncluded(false, 6, abValue)
+	EndFunction
+EndProperty
+string Property M7Text
+	string Function Get()
+		return SlotText(false, 7)
+	EndFunction
+EndProperty
+bool Property M7Included
+	bool Function Get()
+		return SlotIncluded(false, 7)
+	EndFunction
+	Function Set(bool abValue)
+		SetSlotIncluded(false, 7, abValue)
+	EndFunction
+EndProperty
+string Property M8Text
+	string Function Get()
+		return SlotText(false, 8)
+	EndFunction
+EndProperty
+bool Property M8Included
+	bool Function Get()
+		return SlotIncluded(false, 8)
+	EndFunction
+	Function Set(bool abValue)
+		SetSlotIncluded(false, 8, abValue)
+	EndFunction
+EndProperty
+string Property M9Text
+	string Function Get()
+		return SlotText(false, 9)
+	EndFunction
+EndProperty
+bool Property M9Included
+	bool Function Get()
+		return SlotIncluded(false, 9)
+	EndFunction
+	Function Set(bool abValue)
+		SetSlotIncluded(false, 9, abValue)
+	EndFunction
+EndProperty
+string Property M10Text
+	string Function Get()
+		return SlotText(false, 10)
+	EndFunction
+EndProperty
+bool Property M10Included
+	bool Function Get()
+		return SlotIncluded(false, 10)
+	EndFunction
+	Function Set(bool abValue)
+		SetSlotIncluded(false, 10, abValue)
+	EndFunction
+EndProperty
+string Property M11Text
+	string Function Get()
+		return SlotText(false, 11)
+	EndFunction
+EndProperty
+bool Property M11Included
+	bool Function Get()
+		return SlotIncluded(false, 11)
+	EndFunction
+	Function Set(bool abValue)
+		SetSlotIncluded(false, 11, abValue)
+	EndFunction
+EndProperty
+string Property M12Text
+	string Function Get()
+		return SlotText(false, 12)
+	EndFunction
+EndProperty
+bool Property M12Included
+	bool Function Get()
+		return SlotIncluded(false, 12)
+	EndFunction
+	Function Set(bool abValue)
+		SetSlotIncluded(false, 12, abValue)
+	EndFunction
+EndProperty
+string Property M13Text
+	string Function Get()
+		return SlotText(false, 13)
+	EndFunction
+EndProperty
+bool Property M13Included
+	bool Function Get()
+		return SlotIncluded(false, 13)
+	EndFunction
+	Function Set(bool abValue)
+		SetSlotIncluded(false, 13, abValue)
+	EndFunction
+EndProperty
+string Property M14Text
+	string Function Get()
+		return SlotText(false, 14)
+	EndFunction
+EndProperty
+bool Property M14Included
+	bool Function Get()
+		return SlotIncluded(false, 14)
+	EndFunction
+	Function Set(bool abValue)
+		SetSlotIncluded(false, 14, abValue)
+	EndFunction
+EndProperty
+string Property M15Text
+	string Function Get()
+		return SlotText(false, 15)
+	EndFunction
+EndProperty
+bool Property M15Included
+	bool Function Get()
+		return SlotIncluded(false, 15)
+	EndFunction
+	Function Set(bool abValue)
+		SetSlotIncluded(false, 15, abValue)
+	EndFunction
+EndProperty
+string Property M16Text
+	string Function Get()
+		return SlotText(false, 16)
+	EndFunction
+EndProperty
+bool Property M16Included
+	bool Function Get()
+		return SlotIncluded(false, 16)
+	EndFunction
+	Function Set(bool abValue)
+		SetSlotIncluded(false, 16, abValue)
+	EndFunction
+EndProperty
 
 Actor Function CurrentCompanion()
 	Actor who = FollowersScript.GetScript().Companion.GetActorReference()
