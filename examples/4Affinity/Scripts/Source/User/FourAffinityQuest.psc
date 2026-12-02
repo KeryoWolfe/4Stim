@@ -18,6 +18,11 @@ Scriptname FourAffinityQuest extends Quest
 ; affinity as a percentage of Infatuation (1000 in vanilla), so 250 affinity is
 ; a 25% chance and Infatuation is every time.
 ;
+; Companions can be left out: "Never with them" on the offer, or the MCM's
+; switch for the current companion. Any actor with CompanionActorScript
+; counts, so modded companions on the vanilla affinity system are included
+; (and can be left out) the same way.
+;
 ; It doesn't edit any vanilla dialogue or scene: it watches the companion's
 ; affinity actor values (the ones CompanionActorScript sets) and waits until
 ; the conversation has closed. A modder adding a real dialogue option would
@@ -58,6 +63,8 @@ Struct CompanionRecord
 	{an offer waiting for the conversation to close: PENDING_...}
 	bool QuestDone = false
 	{their personal quest was completed when last checked}
+	bool Excluded = false
+	{left out: nothing is offered or started with them}
 EndStruct
 
 ; A companion's personal quest started by an affinity talk.
@@ -171,7 +178,7 @@ Event OnPlayerSleepStop(bool abInterrupted, ObjectReference akBed)
 	endif
 	CompanionActorScript ca = Watched as CompanionActorScript
 	int mode = Setting(ID_SLEEP_MODE)
-	if !ca || mode == 0 || (mode == 2 && !ca.IsRomantic())
+	if !ca || mode == 0 || (mode == 2 && !ca.IsRomantic()) || IsExcluded(Watched)
 		return
 	endif
 	float chance = SleepChance(ca)
@@ -273,6 +280,10 @@ float Function Check()
 		endif
 	endif
 
+	if rec.Pending != PENDING_NONE && rec.Excluded
+		Log(who + " is left out: no offer")
+		rec.Pending = PENDING_NONE
+	endif
 	if rec.Pending == PENDING_NONE
 		return POLL_IDLE
 	endif
@@ -354,9 +365,14 @@ EndFunction
 
 ; --- Offering and starting -----------------------------------------------------
 
+; Buttons: 0 Yes, 1 Not now, 2 Never with them.
 Function Offer(Actor akWho, int aiKind)
 	Message offerMessage = Game.GetFormFromFile(ID_OFFER_MESSAGE, PLUGIN) as Message
-	if offerMessage && offerMessage.Show() == 0
+	if !offerMessage
+		return
+	endif
+	int answer = offerMessage.Show()
+	if answer == 0
 		string kind = "threshold"
 		if aiKind == PENDING_ROMANCE
 			kind = "romance"
@@ -364,6 +380,9 @@ Function Offer(Actor akWho, int aiKind)
 			kind = "quest"
 		endif
 		StartScene(akWho, kind)
+	elseif answer == 2
+		SetExcluded(akWho, true)
+		Debug.Notification("4Affinity won't offer scenes with " + NameOf(akWho) + " again (the MCM can undo this).")
 	endif
 EndFunction
 
@@ -440,7 +459,115 @@ Function TestOffer() Global
 		Debug.Notification("4Affinity: no companion with you.")
 		return
 	endif
+	if main.IsExcluded(who)
+		Debug.Notification("4Affinity: " + main.NameOf(who) + " is left out (MCM, Companions).")
+		return
+	endif
 	main.Offer(who, 1)
+EndFunction
+
+; --- Leaving companions out ---------------------------------------------------
+
+bool Function IsExcluded(Actor akWho)
+	if !akWho || !Records
+		return false
+	endif
+	int i = Records.FindStruct("Who", akWho)
+	return i >= 0 && Records[i].Excluded
+EndFunction
+
+Function SetExcluded(Actor akWho, bool abExcluded)
+	if !(akWho as CompanionActorScript)
+		return
+	endif
+	int i = RecordFor(akWho)
+	Records[i].Excluded = abExcluded
+	if abExcluded
+		Records[i].Pending = PENDING_NONE
+	endif
+	Log(akWho + " left out: " + abExcluded)
+EndFunction
+
+; The MCM's Companions section (MCM\Config\4Affinity\config.json). MCM reads
+; these when the page opens, so they're about whoever is your companion then.
+
+; "Current companion: Piper, affinity 250 (25%)"
+string Property CurrentCompanionText
+	string Function Get()
+		Actor who = CurrentCompanion()
+		if !who
+			return "Current companion: none with the affinity system"
+		endif
+		CompanionActorScript ca = who as CompanionActorScript
+		int affinity = who.GetValue(FollowersScript.GetScript().CA_Affinity) as int
+		return "Current companion: " + NameOf(who) + ", affinity " + affinity + " (" + (SleepChance(ca) as int) + "%)"
+	EndFunction
+EndProperty
+
+; The switch: on = included.
+bool Property CurrentIncluded
+	bool Function Get()
+		Actor who = CurrentCompanion()
+		return who != None && !IsExcluded(who)
+	EndFunction
+	Function Set(bool abIncluded)
+		Actor who = CurrentCompanion()
+		if who
+			SetExcluded(who, !abIncluded)
+		endif
+	EndFunction
+EndProperty
+
+; "Left out: Cait, Danse"
+string Property ExcludedText
+	string Function Get()
+		string names = ""
+		int i = 0
+		while Records && i < Records.Length
+			if Records[i].Excluded && Records[i].Who
+				if names != ""
+					names += ", "
+				endif
+				names += NameOf(Records[i].Who)
+			endif
+			i += 1
+		endwhile
+		if names == ""
+			return "Left out: nobody"
+		endif
+		return "Left out: " + names
+	EndFunction
+EndProperty
+
+; The MCM's "Include everyone again" button.
+Function IncludeAll()
+	int i = 0
+	while Records && i < Records.Length
+		Records[i].Excluded = false
+		i += 1
+	endwhile
+	Log("everyone included again")
+	Var[] noArgs
+	Utility.CallGlobalFunction("MCM", "RefreshMenu", noArgs)
+EndFunction
+
+Actor Function CurrentCompanion()
+	Actor who = FollowersScript.GetScript().Companion.GetActorReference()
+	if who as CompanionActorScript
+		return who
+	endif
+	return None
+EndFunction
+
+; The companion's name. GetDisplayName is F4SE's (which 4Stim needs anyway);
+; called by name so this script compiles without F4SE's script sources.
+string Function NameOf(Actor akWho)
+	Var[] noArgs
+	string name = akWho.CallFunction("GetDisplayName", noArgs) as string
+	if name == ""
+		return "your companion"
+	endif
+	return name
 EndFunction
 
 ; --- Personal quests -----------------------------------------------------------

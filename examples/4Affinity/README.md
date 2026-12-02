@@ -8,7 +8,10 @@ An example mod for 4Stim's Papyrus API (docs/API.md). It's a small, complete mod
 - **After a personal quest.** Some affinity talks start the companion's own quest: Cait's *Benign Intervention*, Curie's *Emergent Behavior*, MacCready's *Long Road Ahead*, Nick's *Long Time Coming*. While that quest runs, nothing is offered after the talk; the offer comes once the quest is completed (with the same MCM settings as the threshold offer).
 - **After the romance check.** When you pass the companion's romance (charisma) check, the scene starts as soon as the conversation closes. The MCM can change this to asking first, or to nothing.
 - **After sleeping.** When you sleep (and aren't woken early) with your companion nearby, they may join you: the chance is their affinity as a percentage of Infatuation. Vanilla affinity runs to 1000 at Infatuation, so 250 affinity is a 25% chance, 500 (Admiration) is 50%, and Infatuation is every time. The scene starts a couple of seconds after you wake, without asking. MCM: off, any companion, or romanced companions only.
+- **Leaving companions out.** The offer has a third button, **Never with them**, and the MCM's Companions section has a switch for your current companion. A companion left out gets no offers and no scene after sleeping. The MCM lists who's left out, and **Include everyone again** undoes it.
 - **Afterwards.** Optionally, the companion gains some affinity if they climaxed (MCM; off by default).
+
+**Modded companions.** Anyone who uses the vanilla affinity script (`CompanionActorScript`) is picked up the moment they become your companion, modded companions included, with nothing to set up. Companions on their own affinity system (or none) are ignored.
 
 It doesn't change any vanilla dialogue, scene or quest, so it works with companion mods and dialogue overhauls. It watches the actor values the vanilla `CompanionActorScript` sets (`CA_HighestThreshold`, `CA_WantsToTalk`, `CA_IsRomantic`) and waits until the conversation has closed.
 
@@ -36,6 +39,7 @@ Install as a mod (`4Affinity.esp`, `Scripts\FourAffinityQuest.pex`, `MCM\Config\
 | Romanced companions only | `FourAffinity_RomancedOnly` | off |
 | When the romance check passes: Nothing / Ask / Start the scene | `FourAffinity_RomanceMode` | Start the scene |
 | After sleeping, companion may join you: Off / Any companion / Romanced companions only | `FourAffinity_SleepMode` | Any companion |
+| Include current companion (switch), Left out (list), Include everyone again (button) | per companion, in the save | everyone included |
 | Affinity when they climax (0 to 100) | `FourAffinity_AffinityReward` | 0 |
 | Offer a scene now (button) | | |
 
@@ -93,6 +97,8 @@ endif
 ```
 
 The four vanilla ones were read from Fallout4.esm: each is started by the companion's `COM...` quest (COMCait, COMCurie, COMMacCready, COMNick). Far Harbor's Longfellow's cabin quest is started by the main quest, not by affinity, so it isn't one.
+
+**Why the filter follows the current companion.** MCM pages are fixed in `config.json`, so they can't list companions that a mod adds. The switch is a script property instead (`CurrentIncluded`, with `Get` and `Set` functions), and MCM reads it when the page opens, so it's about whoever is following you then. The texts use `textFromStringProperty` the same way. Names come from F4SE's `GetDisplayName`, called through `CallFunction` so the script compiles without F4SE's sources.
 
 **Adding a real dialogue option instead.** This mod doesn't touch vanilla dialogue, but a companion mod that has its own topics can offer the scene there: call the same builder code from the topic's end fragment. 4Stim waits for the conversation to close before it places the actors, so starting the scene from a fragment is safe.
 

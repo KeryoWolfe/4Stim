@@ -8,7 +8,7 @@ with
   802 GLOB FourAffinity_RomanceMode      0 off, 1 ask, 2 start the scene (default)
   803 GLOB FourAffinity_RomancedOnly     0 (default) / 1
   804 GLOB FourAffinity_AffinityReward   0 (default): affinity added after a scene
-  805 MESG FourAffinity_Offer            "Yes" / "Not now"
+  805 MESG FourAffinity_Offer            "Yes" / "Not now" / "Never with them"
   806 GLOB FourAffinity_SleepMode        after sleeping: 0 off, 1 any companion (default), 2 romanced only
 
 The script reads its forms with Game.GetFormFromFile, so the quest's script
@@ -88,7 +88,7 @@ def main(out):
     ]
     messages = [message(0x805, 'FourAffinity_Offer', '',
                         'Your companion lingers close, the conversation still hanging in the air.\n\nSpend some time together?',
-                        ['Yes', 'Not now'])]
+                        ['Yes', 'Not now', 'Never with them'])]
     groups = [('GLOB', globs), ('MESG', messages), ('QUST', quests)]
     count = sum(len(r) for _, r in groups) + len(groups)
     header = record('TES4', 0, b''.join([

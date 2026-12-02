@@ -84,6 +84,51 @@
 		},
 		{
 			"type": "section",
+			"text": "Companions"
+		},
+		{
+			"type": "text",
+			"text": "Current companion",
+			"textFromStringProperty": {
+				"form": "4Affinity.esp|800",
+				"scriptName": "FourAffinityQuest",
+				"propertyName": "CurrentCompanionText"
+			}
+		},
+		{
+			"text": "Include current companion",
+			"type": "switcher",
+			"help": "Off leaves your current companion out: no offers, no scene after sleeping. Works for any companion on the vanilla affinity system, modded ones too. \"Never with them\" on the offer does the same.",
+			"valueOptions": {
+				"sourceType": "PropertyValueBool",
+				"sourceForm": "4Affinity.esp|800",
+				"scriptName": "FourAffinityQuest",
+				"propertyName": "CurrentIncluded"
+			}
+		},
+		{
+			"type": "text",
+			"text": "Left out",
+			"textFromStringProperty": {
+				"form": "4Affinity.esp|800",
+				"scriptName": "FourAffinityQuest",
+				"propertyName": "ExcludedText"
+			}
+		},
+		{
+			"text": "Include everyone again",
+			"type": "button",
+			"help": "Brings back every companion you've left out.",
+			"action": {
+				"type": "CallFunction",
+				"form": "4Affinity.esp|800",
+				"scriptName": "FourAffinityQuest",
+				"function": "IncludeAll",
+				"params": []
+			}
+		},
+		{
+			"type": "section",
 			"text": "Testing"
 		},
 		{
