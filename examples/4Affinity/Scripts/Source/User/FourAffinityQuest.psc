@@ -14,6 +14,10 @@ Scriptname FourAffinityQuest extends Quest
 ; once that quest is completed (the owner's call). Other mods can add theirs
 ; with RegisterPersonalQuest.
 ;
+; After the player sleeps, the companion may join them: the chance is their
+; affinity as a percentage of Infatuation (1000 in vanilla), so 250 affinity is
+; a 25% chance and Infatuation is every time.
+;
 ; It doesn't edit any vanilla dialogue or scene: it watches the companion's
 ; affinity actor values (the ones CompanionActorScript sets) and waits until
 ; the conversation has closed. A modder adding a real dialogue option would
@@ -38,6 +42,7 @@ int ID_ROMANCE_MODE = 0x802 const     ; 0 off, 1 ask, 2 start the scene
 int ID_ROMANCED_ONLY = 0x803 const    ; 1: threshold offers only for a romanced companion
 int ID_AFFINITY_REWARD = 0x804 const  ; affinity added when the companion climaxed
 int ID_OFFER_MESSAGE = 0x805 const    ; "Yes" / "Not now"
+int ID_SLEEP_MODE = 0x806 const       ; after sleeping: 0 off, 1 any companion, 2 romanced only
 
 ; --- State -------------------------------------------------------------------
 
@@ -67,6 +72,8 @@ int PENDING_ROMANCE = 2 const
 int PENDING_QUEST = 3 const
 
 int TIMER_POLL = 1 const
+int TIMER_SLEEP = 2 const
+float SLEEP_DELAY = 2.0 const  ; seconds after waking, for the sleep menu and fade to clear
 float POLL_IDLE = 5.0 const   ; a companion with the player, nothing happening
 float POLL_WATCH = 1.0 const  ; in a conversation, or an offer waiting
 int QUIET_TICKS = 2 const     ; seconds out of dialogue before an offer shows
@@ -75,6 +82,7 @@ float MAX_DISTANCE = 2000.0 const
 CompanionRecord[] Records
 PersonalQuest[] PersonalQuests
 Actor Watched
+Actor SleepCompanion
 int Quiet = 0
 
 int ActiveThread = -1
@@ -84,6 +92,7 @@ int CompanionClimaxes = 0
 ; --- Start-up ----------------------------------------------------------------
 
 Event OnInit()
+	RegisterForPlayerSleep()
 	RegisterForRemoteEvent(Game.GetPlayer(), "OnPlayerLoadGame")
 	RegisterForCustomEvent(FollowersScript.GetScript(), "CompanionChange")
 	Setup()
@@ -94,6 +103,7 @@ Event Actor.OnPlayerLoadGame(Actor akSender)
 EndEvent
 
 Function Setup()
+	RegisterForPlayerSleep()  ; for saves made before it was added; registering again is harmless
 	; 4Stim's mod event registrations last until a game is loaded, as SKSE's:
 	; register again every load (docs/API.md, "Mod events").
 	FourModEvents.RegisterForModEvent(self, "4stim_thread_start", "OnThreadStart")
@@ -101,6 +111,7 @@ Function Setup()
 	FourModEvents.RegisterForModEvent(self, "4stim_thread_end", "OnThreadEnd")
 	ActiveThread = -1
 	ActiveCompanion = None
+	SleepCompanion = None
 	AddVanillaPersonalQuests()
 	Watch(FollowersScript.GetScript().Companion.GetActorReference())
 	Log("ready, watching " + Watched)
@@ -147,8 +158,59 @@ EndEvent
 Event OnTimer(int aiTimerID)
 	if aiTimerID == TIMER_POLL && Watched
 		StartTimer(Check(), TIMER_POLL)
+	elseif aiTimerID == TIMER_SLEEP
+		AfterSleep()
 	endif
 EndEvent
+
+; --- After sleeping ------------------------------------------------------------
+
+Event OnPlayerSleepStop(bool abInterrupted, ObjectReference akBed)
+	if abInterrupted || !Watched
+		return
+	endif
+	CompanionActorScript ca = Watched as CompanionActorScript
+	int mode = Setting(ID_SLEEP_MODE)
+	if !ca || mode == 0 || (mode == 2 && !ca.IsRomantic())
+		return
+	endif
+	float chance = SleepChance(ca)
+	float roll = Utility.RandomFloat(0.0, 100.0)
+	Log("slept, " + Watched + " affinity " + Watched.GetValue(FollowersScript.GetScript().CA_Affinity) + " = " + chance + "% chance, rolled " + roll)
+	if roll < chance
+		SleepCompanion = Watched
+		StartTimer(SLEEP_DELAY, TIMER_SLEEP)
+	endif
+EndEvent
+
+Function AfterSleep()
+	Actor who = SleepCompanion
+	SleepCompanion = None
+	if !who || who != Watched
+		return
+	endif
+	if InDialogue(who) || !CanStart(who)
+		Log("after sleeping: " + who + " can't start now (combat, too far, unloaded or in a scene)")
+		return
+	endif
+	StartScene(who, "sleep")
+EndFunction
+
+; Affinity as a percentage of Infatuation (CA_T1_Infatuation, 1000 in vanilla),
+; 0 to 100: 250 affinity is 25, Infatuation or more is 100.
+float Function SleepChance(CompanionActorScript ca)
+	float full = ca.InfatuationThreshold.GetValue()
+	if full <= 0
+		return 0.0
+	endif
+	float chance = ca.GetValue(FollowersScript.GetScript().CA_Affinity) / full * 100.0
+	if chance < 0
+		return 0.0
+	elseif chance > 100
+		return 100.0
+	endif
+	return chance
+EndFunction
 
 ; One look at the companion; returns when to look again.
 float Function Check()

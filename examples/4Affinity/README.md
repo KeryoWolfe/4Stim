@@ -7,6 +7,7 @@ An example mod for 4Stim's Papyrus API (docs/API.md). It's a small, complete mod
 - **After an affinity talk.** When a companion reaches Admiration (or Infatuation, set in the MCM), they come to talk, as in the vanilla game. When that conversation is over, a message asks *"Spend some time together?"* **Yes** starts a 4Stim scene with you and the companion; **Not now** leaves it. Each threshold is offered once per companion.
 - **After a personal quest.** Some affinity talks start the companion's own quest: Cait's *Benign Intervention*, Curie's *Emergent Behavior*, MacCready's *Long Road Ahead*, Nick's *Long Time Coming*. While that quest runs, nothing is offered after the talk; the offer comes once the quest is completed (with the same MCM settings as the threshold offer).
 - **After the romance check.** When you pass the companion's romance (charisma) check, the scene starts as soon as the conversation closes. The MCM can change this to asking first, or to nothing.
+- **After sleeping.** When you sleep (and aren't woken early) with your companion nearby, they may join you: the chance is their affinity as a percentage of Infatuation. Vanilla affinity runs to 1000 at Infatuation, so 250 affinity is a 25% chance, 500 (Admiration) is 50%, and Infatuation is every time. The scene starts a couple of seconds after you wake, without asking. MCM: off, any companion, or romanced companions only.
 - **Afterwards.** Optionally, the companion gains some affinity if they climaxed (MCM; off by default).
 
 It doesn't change any vanilla dialogue, scene or quest, so it works with companion mods and dialogue overhauls. It watches the actor values the vanilla `CompanionActorScript` sets (`CA_HighestThreshold`, `CA_WantsToTalk`, `CA_IsRomantic`) and waits until the conversation has closed.
@@ -34,6 +35,7 @@ Install as a mod (`4Affinity.esp`, `Scripts\FourAffinityQuest.pex`, `MCM\Config\
 | Offer a scene at: Never / Admiration / Infatuation | `FourAffinity_ThresholdOffer` | Admiration |
 | Romanced companions only | `FourAffinity_RomancedOnly` | off |
 | When the romance check passes: Nothing / Ask / Start the scene | `FourAffinity_RomanceMode` | Start the scene |
+| After sleeping, companion may join you: Off / Any companion / Romanced companions only | `FourAffinity_SleepMode` | Any companion |
 | Affinity when they climax (0 to 100) | `FourAffinity_AffinityReward` | 0 |
 | Offer a scene now (button) | | |
 
@@ -42,7 +44,8 @@ Without the MCM, set them in the console: `set FourAffinity_RomanceMode to 1`.
 ## Testing it quickly
 
 - **The offer itself:** use the MCM's **Offer a scene now**, or type `cgf "FourAffinityQuest.TestOffer"` in the console, with a companion following you.
-- **A threshold:** click the companion in the console and run `setav CA_Affinity 740`, then do something they like. The vanilla script checks thresholds when the companion reacts, so that reaction takes them to Admiration (750). Wait for them to come and talk, or talk to them.
+- **A threshold:** click the companion in the console and run `setav CA_Affinity 490`, then do something they like. The vanilla script checks thresholds when the companion reacts, so that reaction takes them to Admiration (500). Wait for them to come and talk, or talk to them.
+- **After sleeping:** `setav CA_Affinity 1000` on the companion (100%), then sleep with them nearby. The log has `slept, ... % chance, rolled ...` each time.
 - **Romance:** do the same with `setav CA_Affinity 990` for Infatuation (1000), and pass the charisma check in their talk.
 
 The Papyrus log (`bEnableTrace=1`) has a `[4Affinity]` line for each step: watching whom, a talk done, a thread starting, starting, and ending.

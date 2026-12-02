@@ -50,6 +50,24 @@
 		},
 		{
 			"type": "section",
+			"text": "After sleeping"
+		},
+		{
+			"text": "Companion may join you",
+			"type": "dropdown",
+			"help": "After you sleep with your companion nearby, a scene may start. The chance is their affinity as a percentage of Infatuation: 250 affinity is 25%, Infatuation (1000) is every time.",
+			"valueOptions": {
+				"options": [
+					"Off",
+					"Any companion",
+					"Romanced companions only"
+				],
+				"sourceType": "GlobalValue",
+				"sourceForm": "4Affinity.esp|806"
+			}
+		},
+		{
+			"type": "section",
 			"text": "Afterwards"
 		},
 		{
