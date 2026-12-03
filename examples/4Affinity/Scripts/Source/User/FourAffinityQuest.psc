@@ -127,6 +127,8 @@ Function Setup()
 	AddVanillaPersonalQuests()
 	AddVanillaCompanions()
 	Watch(FollowersScript.GetScript().Companion.GetActorReference())
+	RegisterForMCM()
+	RefreshMCM()
 	Log("ready, watching " + Watched)
 EndFunction
 
@@ -557,99 +559,220 @@ Function SetExcluded(Actor akWho, bool abExcluded)
 	Log(akWho + " left out: " + abExcluded)
 EndFunction
 
-; The MCM's Companions page (MCM\Config\4Affinity\config.json). MCM reads
-; these when the page opens, so they're about whoever is your companion then.
+; The MCM's Companions page (MCM\Config\4Affinity\config.json).
+;
+; MCM reads and writes only Auto properties (its wiki: "ensure that they are
+; declared as Auto Properties"), so the page's texts and switches are plain
+; values: RefreshMCM fills them (on load, and when the page opens:
+; OnMCMMenuOpen), and SyncFromMCM applies the switches you flipped
+; (OnMCMSettingChange, and OnMCMMenuClose as a fallback).
 
-; "Current companion: Piper, affinity 250 (25%)"
-string Property CurrentCompanionText
-	string Function Get()
-		Actor who = CurrentCompanion()
-		if !who
-			return "Current companion: none with the affinity system"
-		endif
-		CompanionActorScript ca = who as CompanionActorScript
-		int affinity = who.GetValue(FollowersScript.GetScript().CA_Affinity) as int
-		return "Current companion: " + NameOf(who) + ", affinity " + affinity + " (" + (SleepChance(ca) as int) + "%)"
-	EndFunction
-EndProperty
+string Property CurrentCompanionText = "Current companion: -" Auto Hidden
+bool Property CurrentIncluded = false Auto Hidden
+string Property ExcludedText = "Left out: nobody" Auto Hidden
 
-; The switch: on = included.
-bool Property CurrentIncluded
-	bool Function Get()
-		Actor who = CurrentCompanion()
-		return who != None && !IsExcluded(who)  ; the switch: their own choice, not the female/male setting
-	EndFunction
-	Function Set(bool abIncluded)
-		Actor who = CurrentCompanion()
-		if who
-			SetExcluded(who, !abIncluded)
-		endif
-	EndFunction
-EndProperty
+; The lists: F1..F16 for female companions, M1..M16 for male, in the order
+; 4Affinity met them. MCM pages can't list things themselves, so each row is
+; a text and a switch bound to one of these.
+string Property F1Text = "-" Auto Hidden
+bool Property F1Included = false Auto Hidden
+string Property F2Text = "-" Auto Hidden
+bool Property F2Included = false Auto Hidden
+string Property F3Text = "-" Auto Hidden
+bool Property F3Included = false Auto Hidden
+string Property F4Text = "-" Auto Hidden
+bool Property F4Included = false Auto Hidden
+string Property F5Text = "-" Auto Hidden
+bool Property F5Included = false Auto Hidden
+string Property F6Text = "-" Auto Hidden
+bool Property F6Included = false Auto Hidden
+string Property F7Text = "-" Auto Hidden
+bool Property F7Included = false Auto Hidden
+string Property F8Text = "-" Auto Hidden
+bool Property F8Included = false Auto Hidden
+string Property F9Text = "-" Auto Hidden
+bool Property F9Included = false Auto Hidden
+string Property F10Text = "-" Auto Hidden
+bool Property F10Included = false Auto Hidden
+string Property F11Text = "-" Auto Hidden
+bool Property F11Included = false Auto Hidden
+string Property F12Text = "-" Auto Hidden
+bool Property F12Included = false Auto Hidden
+string Property F13Text = "-" Auto Hidden
+bool Property F13Included = false Auto Hidden
+string Property F14Text = "-" Auto Hidden
+bool Property F14Included = false Auto Hidden
+string Property F15Text = "-" Auto Hidden
+bool Property F15Included = false Auto Hidden
+string Property F16Text = "-" Auto Hidden
+bool Property F16Included = false Auto Hidden
+string Property M1Text = "-" Auto Hidden
+bool Property M1Included = false Auto Hidden
+string Property M2Text = "-" Auto Hidden
+bool Property M2Included = false Auto Hidden
+string Property M3Text = "-" Auto Hidden
+bool Property M3Included = false Auto Hidden
+string Property M4Text = "-" Auto Hidden
+bool Property M4Included = false Auto Hidden
+string Property M5Text = "-" Auto Hidden
+bool Property M5Included = false Auto Hidden
+string Property M6Text = "-" Auto Hidden
+bool Property M6Included = false Auto Hidden
+string Property M7Text = "-" Auto Hidden
+bool Property M7Included = false Auto Hidden
+string Property M8Text = "-" Auto Hidden
+bool Property M8Included = false Auto Hidden
+string Property M9Text = "-" Auto Hidden
+bool Property M9Included = false Auto Hidden
+string Property M10Text = "-" Auto Hidden
+bool Property M10Included = false Auto Hidden
+string Property M11Text = "-" Auto Hidden
+bool Property M11Included = false Auto Hidden
+string Property M12Text = "-" Auto Hidden
+bool Property M12Included = false Auto Hidden
+string Property M13Text = "-" Auto Hidden
+bool Property M13Included = false Auto Hidden
+string Property M14Text = "-" Auto Hidden
+bool Property M14Included = false Auto Hidden
+string Property M15Text = "-" Auto Hidden
+bool Property M15Included = false Auto Hidden
+string Property M16Text = "-" Auto Hidden
+bool Property M16Included = false Auto Hidden
 
-; "Left out: Cait, Danse"
-string Property ExcludedText
-	string Function Get()
-		string names = ""
-		int i = 0
-		while Records && i < Records.Length
-			if Records[i].Excluded && Records[i].Who
-				if names != ""
-					names += ", "
-				endif
-				names += NameOf(Records[i].Who)
-			endif
-			i += 1
-		endwhile
-		if names == ""
-			return "Left out: nobody"
-		endif
-		return "Left out: " + names
-	EndFunction
-EndProperty
+string MOD_NAME = "4Affinity" const
+Actor[] SlotActors       ; who each row showed when filled: F1..F16, then M1..M16
+bool[] FilledIncluded    ; each row's switch when filled, to see which ones you flipped
+bool FilledCurrent
 
-; The MCM's "Include everyone again" button.
-Function IncludeAll()
-	int i = 0
-	while Records && i < Records.Length
-		Records[i].Excluded = false
-		i += 1
-	endwhile
-	Log("everyone included again")
+Function RegisterForMCM()
+	RegisterForExternalEvent("OnMCMMenuOpen", "OnMCMMenuOpen")
+	RegisterForExternalEvent("OnMCMMenuClose", "OnMCMMenuClose")
+	RegisterForExternalEvent("OnMCMSettingChange|" + MOD_NAME, "OnMCMSettingChange")
+EndFunction
+
+; MCM's events are Functions, as 4Stim's mod events (MCM.psc: OnMCMMenuOpen(string
+; modName), OnMCMMenuClose(string modName), OnMCMSettingChange(string modName, string id)).
+Function OnMCMMenuOpen(string asModName)
+	if asModName == MOD_NAME
+		RefreshMCM()
+		RefreshMenu()
+	endif
+EndFunction
+
+Function OnMCMSettingChange(string asModName, string asID)
+	if SyncFromMCM()
+		RefreshMCM()
+		RefreshMenu()
+	endif
+EndFunction
+
+Function OnMCMMenuClose(string asModName)
+	if asModName == MOD_NAME && SyncFromMCM()
+		RefreshMCM()
+	endif
+EndFunction
+
+Function RefreshMenu()
 	Var[] noArgs
 	Utility.CallGlobalFunction("MCM", "RefreshMenu", noArgs)
 EndFunction
 
-; The lists: F1..F16 for female companions, M1..M16 for male, in the order
-; 4Affinity met them. MCM reads a property per row (F3Text, F3Included), as
-; its pages can't list things themselves.
+; Fills the page's properties from the records.
+Function RefreshMCM()
+	Actor who = CurrentCompanion()
+	if who
+		CurrentCompanionText = "Current companion: " + RowText(who)
+		CurrentIncluded = !IsExcluded(who)
+	else
+		CurrentCompanionText = "Current companion: none with the affinity system"
+		CurrentIncluded = false
+	endif
+	FilledCurrent = CurrentIncluded
 
-; The record of the aiSlot-th (from 1) female or male companion, or -1.
-int Function SlotRecord(bool abFemale, int aiSlot)
-	int seen = 0
+	SlotActors = new Actor[32]
+	FilledIncluded = new bool[32]
+	string names = ""
+	int female = 0
+	int male = 0
 	int i = 0
 	while Records && i < Records.Length
-		Actor who = Records[i].Who
-		if who && IsFemale(who) == abFemale
-			seen += 1
-			if seen == aiSlot
-				return i
+		Actor companion = Records[i].Who
+		if companion
+			if IsFemale(companion)
+				if female < SLOTS
+					SlotActors[female] = companion
+					female += 1
+				endif
+			elseif male < SLOTS
+				SlotActors[SLOTS + male] = companion
+				male += 1
+			endif
+			if Records[i].Excluded
+				if names != ""
+					names += ", "
+				endif
+				names += NameOf(companion)
 			endif
 		endif
 		i += 1
 	endwhile
-	return -1
+	if names == ""
+		names = "nobody"
+	endif
+	ExcludedText = "Left out: " + names
+
+	int row = 0
+	while row < SlotActors.Length
+		Actor rowActor = SlotActors[row]
+		if rowActor
+			FilledIncluded[row] = !IsExcluded(rowActor)
+			SetPropertyValue(RowName(row) + "Text", RowText(rowActor))
+		else
+			FilledIncluded[row] = false
+			SetPropertyValue(RowName(row) + "Text", "-")
+		endif
+		SetPropertyValue(RowName(row) + "Included", FilledIncluded[row])
+		row += 1
+	endwhile
 EndFunction
 
-; "Piper: affinity 250 (25%), romanced" or "-" for an empty row.
-string Function SlotText(bool abFemale, int aiSlot)
-	int i = SlotRecord(abFemale, aiSlot)
-	if i < 0
-		return "-"
+; Applies the switches flipped since RefreshMCM; true if any were.
+bool Function SyncFromMCM()
+	bool changed = false
+	int row = 0
+	while SlotActors && FilledIncluded && row < SlotActors.Length
+		Actor companion = SlotActors[row]
+		if companion
+			bool included = GetPropertyValue(RowName(row) + "Included") as bool
+			if included != FilledIncluded[row]
+				SetExcluded(companion, !included)
+				FilledIncluded[row] = included
+				changed = true
+			endif
+		endif
+		row += 1
+	endwhile
+	Actor who = CurrentCompanion()
+	if who && CurrentIncluded != FilledCurrent
+		SetExcluded(who, !CurrentIncluded)
+		FilledCurrent = CurrentIncluded
+		changed = true
 	endif
-	Actor who = Records[i].Who
-	CompanionActorScript ca = who as CompanionActorScript
-	string text = NameOf(who) + ": affinity " + (who.GetValue(FollowersScript.GetScript().CA_Affinity) as int) + " (" + (SleepChance(ca) as int) + "%)"
+	return changed
+EndFunction
+
+; "F3" for row 2, "M1" for row 16.
+string Function RowName(int aiRow)
+	if aiRow < SLOTS
+		return "F" + (aiRow + 1)
+	endif
+	return "M" + (aiRow - SLOTS + 1)
+EndFunction
+
+; "Piper: affinity 250 (25%), romanced"
+string Function RowText(Actor akWho)
+	CompanionActorScript ca = akWho as CompanionActorScript
+	string text = NameOf(akWho) + ": affinity " + (akWho.GetValue(FollowersScript.GetScript().CA_Affinity) as int) + " (" + (SleepChance(ca) as int) + "%)"
 	if ca.IsRomantic()
 		text += ", romanced"
 	endif
@@ -659,434 +782,17 @@ string Function SlotText(bool abFemale, int aiSlot)
 	return text
 EndFunction
 
-bool Function SlotIncluded(bool abFemale, int aiSlot)
-	int i = SlotRecord(abFemale, aiSlot)
-	return i >= 0 && !Records[i].Excluded
+; The MCM's "Include everyone again" button.
+Function IncludeAll()
+	int i = 0
+	while Records && i < Records.Length
+		Records[i].Excluded = false
+		i += 1
+	endwhile
+	Log("everyone included again")
+	RefreshMCM()
+	RefreshMenu()
 EndFunction
-
-Function SetSlotIncluded(bool abFemale, int aiSlot, bool abIncluded)
-	int i = SlotRecord(abFemale, aiSlot)
-	if i >= 0
-		SetExcluded(Records[i].Who, !abIncluded)
-	endif
-EndFunction
-
-string Property F1Text
-	string Function Get()
-		return SlotText(true, 1)
-	EndFunction
-EndProperty
-bool Property F1Included
-	bool Function Get()
-		return SlotIncluded(true, 1)
-	EndFunction
-	Function Set(bool abValue)
-		SetSlotIncluded(true, 1, abValue)
-	EndFunction
-EndProperty
-string Property F2Text
-	string Function Get()
-		return SlotText(true, 2)
-	EndFunction
-EndProperty
-bool Property F2Included
-	bool Function Get()
-		return SlotIncluded(true, 2)
-	EndFunction
-	Function Set(bool abValue)
-		SetSlotIncluded(true, 2, abValue)
-	EndFunction
-EndProperty
-string Property F3Text
-	string Function Get()
-		return SlotText(true, 3)
-	EndFunction
-EndProperty
-bool Property F3Included
-	bool Function Get()
-		return SlotIncluded(true, 3)
-	EndFunction
-	Function Set(bool abValue)
-		SetSlotIncluded(true, 3, abValue)
-	EndFunction
-EndProperty
-string Property F4Text
-	string Function Get()
-		return SlotText(true, 4)
-	EndFunction
-EndProperty
-bool Property F4Included
-	bool Function Get()
-		return SlotIncluded(true, 4)
-	EndFunction
-	Function Set(bool abValue)
-		SetSlotIncluded(true, 4, abValue)
-	EndFunction
-EndProperty
-string Property F5Text
-	string Function Get()
-		return SlotText(true, 5)
-	EndFunction
-EndProperty
-bool Property F5Included
-	bool Function Get()
-		return SlotIncluded(true, 5)
-	EndFunction
-	Function Set(bool abValue)
-		SetSlotIncluded(true, 5, abValue)
-	EndFunction
-EndProperty
-string Property F6Text
-	string Function Get()
-		return SlotText(true, 6)
-	EndFunction
-EndProperty
-bool Property F6Included
-	bool Function Get()
-		return SlotIncluded(true, 6)
-	EndFunction
-	Function Set(bool abValue)
-		SetSlotIncluded(true, 6, abValue)
-	EndFunction
-EndProperty
-string Property F7Text
-	string Function Get()
-		return SlotText(true, 7)
-	EndFunction
-EndProperty
-bool Property F7Included
-	bool Function Get()
-		return SlotIncluded(true, 7)
-	EndFunction
-	Function Set(bool abValue)
-		SetSlotIncluded(true, 7, abValue)
-	EndFunction
-EndProperty
-string Property F8Text
-	string Function Get()
-		return SlotText(true, 8)
-	EndFunction
-EndProperty
-bool Property F8Included
-	bool Function Get()
-		return SlotIncluded(true, 8)
-	EndFunction
-	Function Set(bool abValue)
-		SetSlotIncluded(true, 8, abValue)
-	EndFunction
-EndProperty
-string Property F9Text
-	string Function Get()
-		return SlotText(true, 9)
-	EndFunction
-EndProperty
-bool Property F9Included
-	bool Function Get()
-		return SlotIncluded(true, 9)
-	EndFunction
-	Function Set(bool abValue)
-		SetSlotIncluded(true, 9, abValue)
-	EndFunction
-EndProperty
-string Property F10Text
-	string Function Get()
-		return SlotText(true, 10)
-	EndFunction
-EndProperty
-bool Property F10Included
-	bool Function Get()
-		return SlotIncluded(true, 10)
-	EndFunction
-	Function Set(bool abValue)
-		SetSlotIncluded(true, 10, abValue)
-	EndFunction
-EndProperty
-string Property F11Text
-	string Function Get()
-		return SlotText(true, 11)
-	EndFunction
-EndProperty
-bool Property F11Included
-	bool Function Get()
-		return SlotIncluded(true, 11)
-	EndFunction
-	Function Set(bool abValue)
-		SetSlotIncluded(true, 11, abValue)
-	EndFunction
-EndProperty
-string Property F12Text
-	string Function Get()
-		return SlotText(true, 12)
-	EndFunction
-EndProperty
-bool Property F12Included
-	bool Function Get()
-		return SlotIncluded(true, 12)
-	EndFunction
-	Function Set(bool abValue)
-		SetSlotIncluded(true, 12, abValue)
-	EndFunction
-EndProperty
-string Property F13Text
-	string Function Get()
-		return SlotText(true, 13)
-	EndFunction
-EndProperty
-bool Property F13Included
-	bool Function Get()
-		return SlotIncluded(true, 13)
-	EndFunction
-	Function Set(bool abValue)
-		SetSlotIncluded(true, 13, abValue)
-	EndFunction
-EndProperty
-string Property F14Text
-	string Function Get()
-		return SlotText(true, 14)
-	EndFunction
-EndProperty
-bool Property F14Included
-	bool Function Get()
-		return SlotIncluded(true, 14)
-	EndFunction
-	Function Set(bool abValue)
-		SetSlotIncluded(true, 14, abValue)
-	EndFunction
-EndProperty
-string Property F15Text
-	string Function Get()
-		return SlotText(true, 15)
-	EndFunction
-EndProperty
-bool Property F15Included
-	bool Function Get()
-		return SlotIncluded(true, 15)
-	EndFunction
-	Function Set(bool abValue)
-		SetSlotIncluded(true, 15, abValue)
-	EndFunction
-EndProperty
-string Property F16Text
-	string Function Get()
-		return SlotText(true, 16)
-	EndFunction
-EndProperty
-bool Property F16Included
-	bool Function Get()
-		return SlotIncluded(true, 16)
-	EndFunction
-	Function Set(bool abValue)
-		SetSlotIncluded(true, 16, abValue)
-	EndFunction
-EndProperty
-string Property M1Text
-	string Function Get()
-		return SlotText(false, 1)
-	EndFunction
-EndProperty
-bool Property M1Included
-	bool Function Get()
-		return SlotIncluded(false, 1)
-	EndFunction
-	Function Set(bool abValue)
-		SetSlotIncluded(false, 1, abValue)
-	EndFunction
-EndProperty
-string Property M2Text
-	string Function Get()
-		return SlotText(false, 2)
-	EndFunction
-EndProperty
-bool Property M2Included
-	bool Function Get()
-		return SlotIncluded(false, 2)
-	EndFunction
-	Function Set(bool abValue)
-		SetSlotIncluded(false, 2, abValue)
-	EndFunction
-EndProperty
-string Property M3Text
-	string Function Get()
-		return SlotText(false, 3)
-	EndFunction
-EndProperty
-bool Property M3Included
-	bool Function Get()
-		return SlotIncluded(false, 3)
-	EndFunction
-	Function Set(bool abValue)
-		SetSlotIncluded(false, 3, abValue)
-	EndFunction
-EndProperty
-string Property M4Text
-	string Function Get()
-		return SlotText(false, 4)
-	EndFunction
-EndProperty
-bool Property M4Included
-	bool Function Get()
-		return SlotIncluded(false, 4)
-	EndFunction
-	Function Set(bool abValue)
-		SetSlotIncluded(false, 4, abValue)
-	EndFunction
-EndProperty
-string Property M5Text
-	string Function Get()
-		return SlotText(false, 5)
-	EndFunction
-EndProperty
-bool Property M5Included
-	bool Function Get()
-		return SlotIncluded(false, 5)
-	EndFunction
-	Function Set(bool abValue)
-		SetSlotIncluded(false, 5, abValue)
-	EndFunction
-EndProperty
-string Property M6Text
-	string Function Get()
-		return SlotText(false, 6)
-	EndFunction
-EndProperty
-bool Property M6Included
-	bool Function Get()
-		return SlotIncluded(false, 6)
-	EndFunction
-	Function Set(bool abValue)
-		SetSlotIncluded(false, 6, abValue)
-	EndFunction
-EndProperty
-string Property M7Text
-	string Function Get()
-		return SlotText(false, 7)
-	EndFunction
-EndProperty
-bool Property M7Included
-	bool Function Get()
-		return SlotIncluded(false, 7)
-	EndFunction
-	Function Set(bool abValue)
-		SetSlotIncluded(false, 7, abValue)
-	EndFunction
-EndProperty
-string Property M8Text
-	string Function Get()
-		return SlotText(false, 8)
-	EndFunction
-EndProperty
-bool Property M8Included
-	bool Function Get()
-		return SlotIncluded(false, 8)
-	EndFunction
-	Function Set(bool abValue)
-		SetSlotIncluded(false, 8, abValue)
-	EndFunction
-EndProperty
-string Property M9Text
-	string Function Get()
-		return SlotText(false, 9)
-	EndFunction
-EndProperty
-bool Property M9Included
-	bool Function Get()
-		return SlotIncluded(false, 9)
-	EndFunction
-	Function Set(bool abValue)
-		SetSlotIncluded(false, 9, abValue)
-	EndFunction
-EndProperty
-string Property M10Text
-	string Function Get()
-		return SlotText(false, 10)
-	EndFunction
-EndProperty
-bool Property M10Included
-	bool Function Get()
-		return SlotIncluded(false, 10)
-	EndFunction
-	Function Set(bool abValue)
-		SetSlotIncluded(false, 10, abValue)
-	EndFunction
-EndProperty
-string Property M11Text
-	string Function Get()
-		return SlotText(false, 11)
-	EndFunction
-EndProperty
-bool Property M11Included
-	bool Function Get()
-		return SlotIncluded(false, 11)
-	EndFunction
-	Function Set(bool abValue)
-		SetSlotIncluded(false, 11, abValue)
-	EndFunction
-EndProperty
-string Property M12Text
-	string Function Get()
-		return SlotText(false, 12)
-	EndFunction
-EndProperty
-bool Property M12Included
-	bool Function Get()
-		return SlotIncluded(false, 12)
-	EndFunction
-	Function Set(bool abValue)
-		SetSlotIncluded(false, 12, abValue)
-	EndFunction
-EndProperty
-string Property M13Text
-	string Function Get()
-		return SlotText(false, 13)
-	EndFunction
-EndProperty
-bool Property M13Included
-	bool Function Get()
-		return SlotIncluded(false, 13)
-	EndFunction
-	Function Set(bool abValue)
-		SetSlotIncluded(false, 13, abValue)
-	EndFunction
-EndProperty
-string Property M14Text
-	string Function Get()
-		return SlotText(false, 14)
-	EndFunction
-EndProperty
-bool Property M14Included
-	bool Function Get()
-		return SlotIncluded(false, 14)
-	EndFunction
-	Function Set(bool abValue)
-		SetSlotIncluded(false, 14, abValue)
-	EndFunction
-EndProperty
-string Property M15Text
-	string Function Get()
-		return SlotText(false, 15)
-	EndFunction
-EndProperty
-bool Property M15Included
-	bool Function Get()
-		return SlotIncluded(false, 15)
-	EndFunction
-	Function Set(bool abValue)
-		SetSlotIncluded(false, 15, abValue)
-	EndFunction
-EndProperty
-string Property M16Text
-	string Function Get()
-		return SlotText(false, 16)
-	EndFunction
-EndProperty
-bool Property M16Included
-	bool Function Get()
-		return SlotIncluded(false, 16)
-	EndFunction
-	Function Set(bool abValue)
-		SetSlotIncluded(false, 16, abValue)
-	EndFunction
-EndProperty
 
 Actor Function CurrentCompanion()
 	Actor who = FollowersScript.GetScript().Companion.GetActorReference()
@@ -1096,11 +802,10 @@ Actor Function CurrentCompanion()
 	return None
 EndFunction
 
-; The companion's name. GetDisplayName is F4SE's (which 4Stim needs anyway);
-; called by name so this script compiles without F4SE's script sources.
+; The companion's name (F4SE's GetDisplayName: this script needs F4SE's script
+; sources to compile, for it and RegisterForExternalEvent).
 string Function NameOf(Actor akWho)
-	Var[] noArgs
-	string name = akWho.CallFunction("GetDisplayName", noArgs) as string
+	string name = akWho.GetDisplayName()
 	if name == ""
 		return "your companion"
 	endif

@@ -1,7 +1,7 @@
 {
 	"modName": "4Affinity",
 	"displayName": "4Affinity",
-	"minMcmVersion": 1,
+	"minMcmVersion": 2,
 	"content": [
 		{
 			"type": "section",
@@ -138,7 +138,8 @@
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "CurrentIncluded"
-					}
+					},
+					"id": "Current"
 				},
 				{
 					"type": "text",
@@ -183,7 +184,8 @@
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F1Included"
-					}
+					},
+					"id": "F1"
 				},
 				{
 					"type": "text",
@@ -203,7 +205,8 @@
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F2Included"
-					}
+					},
+					"id": "F2"
 				},
 				{
 					"type": "text",
@@ -223,7 +226,8 @@
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F3Included"
-					}
+					},
+					"id": "F3"
 				},
 				{
 					"type": "text",
@@ -243,7 +247,8 @@
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F4Included"
-					}
+					},
+					"id": "F4"
 				},
 				{
 					"type": "text",
@@ -263,7 +268,8 @@
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F5Included"
-					}
+					},
+					"id": "F5"
 				},
 				{
 					"type": "text",
@@ -283,7 +289,8 @@
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F6Included"
-					}
+					},
+					"id": "F6"
 				},
 				{
 					"type": "text",
@@ -303,7 +310,8 @@
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F7Included"
-					}
+					},
+					"id": "F7"
 				},
 				{
 					"type": "text",
@@ -323,7 +331,8 @@
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F8Included"
-					}
+					},
+					"id": "F8"
 				},
 				{
 					"type": "text",
@@ -343,7 +352,8 @@
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F9Included"
-					}
+					},
+					"id": "F9"
 				},
 				{
 					"type": "text",
@@ -363,7 +373,8 @@
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F10Included"
-					}
+					},
+					"id": "F10"
 				},
 				{
 					"type": "text",
@@ -383,7 +394,8 @@
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F11Included"
-					}
+					},
+					"id": "F11"
 				},
 				{
 					"type": "text",
@@ -403,7 +415,8 @@
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F12Included"
-					}
+					},
+					"id": "F12"
 				},
 				{
 					"type": "text",
@@ -423,7 +436,8 @@
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F13Included"
-					}
+					},
+					"id": "F13"
 				},
 				{
 					"type": "text",
@@ -443,7 +457,8 @@
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F14Included"
-					}
+					},
+					"id": "F14"
 				},
 				{
 					"type": "text",
@@ -463,7 +478,8 @@
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F15Included"
-					}
+					},
+					"id": "F15"
 				},
 				{
 					"type": "text",
@@ -483,7 +499,8 @@
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F16Included"
-					}
+					},
+					"id": "F16"
 				},
 				{
 					"type": "section",
@@ -507,7 +524,8 @@
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M1Included"
-					}
+					},
+					"id": "M1"
 				},
 				{
 					"type": "text",
@@ -527,7 +545,8 @@
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M2Included"
-					}
+					},
+					"id": "M2"
 				},
 				{
 					"type": "text",
@@ -547,7 +566,8 @@
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M3Included"
-					}
+					},
+					"id": "M3"
 				},
 				{
 					"type": "text",
@@ -567,7 +587,8 @@
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M4Included"
-					}
+					},
+					"id": "M4"
 				},
 				{
 					"type": "text",
@@ -587,7 +608,8 @@
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M5Included"
-					}
+					},
+					"id": "M5"
 				},
 				{
 					"type": "text",
@@ -607,7 +629,8 @@
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M6Included"
-					}
+					},
+					"id": "M6"
 				},
 				{
 					"type": "text",
@@ -627,7 +650,8 @@
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M7Included"
-					}
+					},
+					"id": "M7"
 				},
 				{
 					"type": "text",
@@ -647,7 +671,8 @@
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M8Included"
-					}
+					},
+					"id": "M8"
 				},
 				{
 					"type": "text",
@@ -667,7 +692,8 @@
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M9Included"
-					}
+					},
+					"id": "M9"
 				},
 				{
 					"type": "text",
@@ -687,7 +713,8 @@
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M10Included"
-					}
+					},
+					"id": "M10"
 				},
 				{
 					"type": "text",
@@ -707,7 +734,8 @@
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M11Included"
-					}
+					},
+					"id": "M11"
 				},
 				{
 					"type": "text",
@@ -727,7 +755,8 @@
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M12Included"
-					}
+					},
+					"id": "M12"
 				},
 				{
 					"type": "text",
@@ -747,7 +776,8 @@
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M13Included"
-					}
+					},
+					"id": "M13"
 				},
 				{
 					"type": "text",
@@ -767,7 +797,8 @@
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M14Included"
-					}
+					},
+					"id": "M14"
 				},
 				{
 					"type": "text",
@@ -787,7 +818,8 @@
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M15Included"
-					}
+					},
+					"id": "M15"
 				},
 				{
 					"type": "text",
@@ -807,7 +839,8 @@
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M16Included"
-					}
+					},
+					"id": "M16"
 				}
 			]
 		}
