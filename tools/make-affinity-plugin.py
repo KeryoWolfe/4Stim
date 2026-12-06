@@ -57,7 +57,9 @@ def quest(local, edid, name, script):
             + lenstr(script) + b'\0' + struct.pack('<H', 0)  # local, no properties
             + struct.pack('<bH', 3, 0) + lenstr('')        # fragments: bind data v3, none, no fragment script
             + struct.pack('<H', 0))                        # no alias scripts
-    dnam = struct.pack('<HBBfB3x', 0x0001, 0, 0, 0.0, 0)  # Start Game Enabled, priority 0, type None
+    # Start Game Enabled | Starts Enabled | Run Once (0x0111), as Fallout4.esm's start-game quests
+    # (DialogueDiamondCity and the others): Start Game Enabled alone (0x0001) left the quest unstarted.
+    dnam = struct.pack('<HBBfB3x', 0x0111, 0, 0, 0.0, 0)  # priority 0, type None
     body = (sub('EDID', zstr(edid)) + sub('VMAD', vmad) + sub('FULL', zstr(name))
             + sub('DNAM', dnam) + sub('NEXT', b'') + sub('ANAM', struct.pack('<I', 0)))
     return record('QUST', fid(local), body)
