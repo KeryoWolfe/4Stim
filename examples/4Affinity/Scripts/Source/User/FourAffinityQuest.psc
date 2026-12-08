@@ -126,6 +126,7 @@ Function Setup()
 	SleepCompanion = None
 	AddVanillaPersonalQuests()
 	AddVanillaCompanions()
+	RemoveDuplicateRecords()
 	Watch(FollowersScript.GetScript().Companion.GetActorReference())
 	RegisterForMCM()
 	RefreshMCM()
@@ -884,6 +885,14 @@ int Function RecordFor(Actor akWho)
 		rec.SawTalk = akWho.GetValue(followers.CA_WantsToTalk) > 0
 		Quest personal = PersonalQuestOf(akWho)
 		rec.QuestDone = personal != None && personal.IsCompleted()
+		; The calls above let other threads run (OnInit and OnPlayerLoadGame can
+		; both be in Setup): look again before adding, or the companion is listed twice.
+		if Records
+			i = Records.FindStruct("Who", akWho)
+			if i >= 0
+				return i
+			endif
+		endif
 		if !Records
 			Records = new CompanionRecord[1]
 			Records[0] = rec
@@ -893,6 +902,19 @@ int Function RecordFor(Actor akWho)
 		i = Records.Length - 1
 	endif
 	return i
+EndFunction
+
+; Removes records listed twice (from before RecordFor looked again).
+Function RemoveDuplicateRecords()
+	int i = 0
+	while Records && i < Records.Length
+		Actor who = Records[i].Who
+		if who && Records.FindStruct("Who", who) < i
+			Records.Remove(i)
+		else
+			i += 1
+		endif
+	endwhile
 EndFunction
 
 int Function Setting(int aiFormID)
