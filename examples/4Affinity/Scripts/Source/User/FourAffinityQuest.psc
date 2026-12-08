@@ -727,12 +727,12 @@ Function RefreshMCM()
 		Actor rowActor = SlotActors[row]
 		if rowActor
 			FilledIncluded[row] = !IsExcluded(rowActor)
-			SetPropertyValue(RowName(row) + "Text", RowText(rowActor))
+			SetRowText(row, RowText(rowActor))
 		else
 			FilledIncluded[row] = false
-			SetPropertyValue(RowName(row) + "Text", "-")
+			SetRowText(row, "-")
 		endif
-		SetPropertyValue(RowName(row) + "Included", FilledIncluded[row])
+		SetRowIncluded(row, FilledIncluded[row])
 		row += 1
 	endwhile
 EndFunction
@@ -744,7 +744,7 @@ bool Function SyncFromMCM()
 	while SlotActors && FilledIncluded && row < SlotActors.Length
 		Actor companion = SlotActors[row]
 		if companion
-			bool included = GetPropertyValue(RowName(row) + "Included") as bool
+			bool included = RowIncluded(row)
 			if included != FilledIncluded[row]
 				SetExcluded(companion, !included)
 				FilledIncluded[row] = included
@@ -760,6 +760,216 @@ bool Function SyncFromMCM()
 		changed = true
 	endif
 	return changed
+EndFunction
+
+; The rows' properties, set and read by row number. Not SetPropertyValue /
+; GetPropertyValue on self: those wait for a call to this same script, which
+; can't run while this one does, and the script hung (Papyrus log: OnInit
+; "Waiting on latent function" in SetPropertyValue("F1Text"), every later call
+; queued behind it).
+Function SetRowText(int aiRow, string asText)
+	if aiRow == 0
+		F1Text = asText
+	elseif aiRow == 1
+		F2Text = asText
+	elseif aiRow == 2
+		F3Text = asText
+	elseif aiRow == 3
+		F4Text = asText
+	elseif aiRow == 4
+		F5Text = asText
+	elseif aiRow == 5
+		F6Text = asText
+	elseif aiRow == 6
+		F7Text = asText
+	elseif aiRow == 7
+		F8Text = asText
+	elseif aiRow == 8
+		F9Text = asText
+	elseif aiRow == 9
+		F10Text = asText
+	elseif aiRow == 10
+		F11Text = asText
+	elseif aiRow == 11
+		F12Text = asText
+	elseif aiRow == 12
+		F13Text = asText
+	elseif aiRow == 13
+		F14Text = asText
+	elseif aiRow == 14
+		F15Text = asText
+	elseif aiRow == 15
+		F16Text = asText
+	elseif aiRow == 16
+		M1Text = asText
+	elseif aiRow == 17
+		M2Text = asText
+	elseif aiRow == 18
+		M3Text = asText
+	elseif aiRow == 19
+		M4Text = asText
+	elseif aiRow == 20
+		M5Text = asText
+	elseif aiRow == 21
+		M6Text = asText
+	elseif aiRow == 22
+		M7Text = asText
+	elseif aiRow == 23
+		M8Text = asText
+	elseif aiRow == 24
+		M9Text = asText
+	elseif aiRow == 25
+		M10Text = asText
+	elseif aiRow == 26
+		M11Text = asText
+	elseif aiRow == 27
+		M12Text = asText
+	elseif aiRow == 28
+		M13Text = asText
+	elseif aiRow == 29
+		M14Text = asText
+	elseif aiRow == 30
+		M15Text = asText
+	elseif aiRow == 31
+		M16Text = asText
+	endif
+EndFunction
+
+Function SetRowIncluded(int aiRow, bool abIncluded)
+	if aiRow == 0
+		F1Included = abIncluded
+	elseif aiRow == 1
+		F2Included = abIncluded
+	elseif aiRow == 2
+		F3Included = abIncluded
+	elseif aiRow == 3
+		F4Included = abIncluded
+	elseif aiRow == 4
+		F5Included = abIncluded
+	elseif aiRow == 5
+		F6Included = abIncluded
+	elseif aiRow == 6
+		F7Included = abIncluded
+	elseif aiRow == 7
+		F8Included = abIncluded
+	elseif aiRow == 8
+		F9Included = abIncluded
+	elseif aiRow == 9
+		F10Included = abIncluded
+	elseif aiRow == 10
+		F11Included = abIncluded
+	elseif aiRow == 11
+		F12Included = abIncluded
+	elseif aiRow == 12
+		F13Included = abIncluded
+	elseif aiRow == 13
+		F14Included = abIncluded
+	elseif aiRow == 14
+		F15Included = abIncluded
+	elseif aiRow == 15
+		F16Included = abIncluded
+	elseif aiRow == 16
+		M1Included = abIncluded
+	elseif aiRow == 17
+		M2Included = abIncluded
+	elseif aiRow == 18
+		M3Included = abIncluded
+	elseif aiRow == 19
+		M4Included = abIncluded
+	elseif aiRow == 20
+		M5Included = abIncluded
+	elseif aiRow == 21
+		M6Included = abIncluded
+	elseif aiRow == 22
+		M7Included = abIncluded
+	elseif aiRow == 23
+		M8Included = abIncluded
+	elseif aiRow == 24
+		M9Included = abIncluded
+	elseif aiRow == 25
+		M10Included = abIncluded
+	elseif aiRow == 26
+		M11Included = abIncluded
+	elseif aiRow == 27
+		M12Included = abIncluded
+	elseif aiRow == 28
+		M13Included = abIncluded
+	elseif aiRow == 29
+		M14Included = abIncluded
+	elseif aiRow == 30
+		M15Included = abIncluded
+	elseif aiRow == 31
+		M16Included = abIncluded
+	endif
+EndFunction
+
+bool Function RowIncluded(int aiRow)
+	if aiRow == 0
+		return F1Included
+	elseif aiRow == 1
+		return F2Included
+	elseif aiRow == 2
+		return F3Included
+	elseif aiRow == 3
+		return F4Included
+	elseif aiRow == 4
+		return F5Included
+	elseif aiRow == 5
+		return F6Included
+	elseif aiRow == 6
+		return F7Included
+	elseif aiRow == 7
+		return F8Included
+	elseif aiRow == 8
+		return F9Included
+	elseif aiRow == 9
+		return F10Included
+	elseif aiRow == 10
+		return F11Included
+	elseif aiRow == 11
+		return F12Included
+	elseif aiRow == 12
+		return F13Included
+	elseif aiRow == 13
+		return F14Included
+	elseif aiRow == 14
+		return F15Included
+	elseif aiRow == 15
+		return F16Included
+	elseif aiRow == 16
+		return M1Included
+	elseif aiRow == 17
+		return M2Included
+	elseif aiRow == 18
+		return M3Included
+	elseif aiRow == 19
+		return M4Included
+	elseif aiRow == 20
+		return M5Included
+	elseif aiRow == 21
+		return M6Included
+	elseif aiRow == 22
+		return M7Included
+	elseif aiRow == 23
+		return M8Included
+	elseif aiRow == 24
+		return M9Included
+	elseif aiRow == 25
+		return M10Included
+	elseif aiRow == 26
+		return M11Included
+	elseif aiRow == 27
+		return M12Included
+	elseif aiRow == 28
+		return M13Included
+	elseif aiRow == 29
+		return M14Included
+	elseif aiRow == 30
+		return M15Included
+	elseif aiRow == 31
+		return M16Included
+	endif
+	return false
 EndFunction
 
 ; "F3" for row 2, "M1" for row 16.
