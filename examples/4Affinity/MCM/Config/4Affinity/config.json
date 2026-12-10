@@ -107,17 +107,25 @@
 					"text": "Who"
 				},
 				{
-					"text": "Companions",
-					"type": "dropdown",
-					"help": "Everyone, or only female or only male companions: the others get no offers and no scene after sleeping. Each companion's own switch below still applies.",
+					"text": "Female companions",
+					"type": "switcher",
+					"id": "Female",
+					"groupControl": 1,
+					"help": "Off: no female companion gets offers or a scene after sleeping, and their list is hidden. Turn Male companions off for female only.",
 					"valueOptions": {
-						"options": [
-							"Everyone",
-							"Female only",
-							"Male only"
-						],
 						"sourceType": "GlobalValue",
-						"sourceForm": "4Affinity.esp|807"
+						"sourceForm": "4Affinity.esp|808"
+					}
+				},
+				{
+					"text": "Male companions",
+					"type": "switcher",
+					"id": "Male",
+					"groupControl": 2,
+					"help": "Off: no male companion gets offers or a scene after sleeping, and their list is hidden. Turn Female companions off for male only.",
+					"valueOptions": {
+						"sourceType": "GlobalValue",
+						"sourceForm": "4Affinity.esp|809"
 					}
 				},
 				{
@@ -164,7 +172,8 @@
 				},
 				{
 					"type": "section",
-					"text": "Female companions"
+					"text": "Female companions",
+					"groupCondition": 1
 				},
 				{
 					"type": "text",
@@ -173,19 +182,21 @@
 						"form": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F1Text"
-					}
+					},
+					"groupCondition": 1
 				},
 				{
 					"text": "Included",
 					"type": "switcher",
-					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Companions are listed in the order 4Affinity met them; modded ones on the vanilla affinity system appear once they've been your companion. A row showing - is empty.",
+					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Listed: the vanilla companions, and any follower on the vanilla affinity system (modded ones too) once they've followed you. \", following\" marks who's with you now; a row showing - is empty.",
 					"valueOptions": {
 						"sourceType": "PropertyValueBool",
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F1Included"
 					},
-					"id": "F1"
+					"id": "F1",
+					"groupCondition": 1
 				},
 				{
 					"type": "text",
@@ -194,19 +205,21 @@
 						"form": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F2Text"
-					}
+					},
+					"groupCondition": 1
 				},
 				{
 					"text": "Included",
 					"type": "switcher",
-					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Companions are listed in the order 4Affinity met them; modded ones on the vanilla affinity system appear once they've been your companion. A row showing - is empty.",
+					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Listed: the vanilla companions, and any follower on the vanilla affinity system (modded ones too) once they've followed you. \", following\" marks who's with you now; a row showing - is empty.",
 					"valueOptions": {
 						"sourceType": "PropertyValueBool",
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F2Included"
 					},
-					"id": "F2"
+					"id": "F2",
+					"groupCondition": 1
 				},
 				{
 					"type": "text",
@@ -215,19 +228,21 @@
 						"form": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F3Text"
-					}
+					},
+					"groupCondition": 1
 				},
 				{
 					"text": "Included",
 					"type": "switcher",
-					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Companions are listed in the order 4Affinity met them; modded ones on the vanilla affinity system appear once they've been your companion. A row showing - is empty.",
+					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Listed: the vanilla companions, and any follower on the vanilla affinity system (modded ones too) once they've followed you. \", following\" marks who's with you now; a row showing - is empty.",
 					"valueOptions": {
 						"sourceType": "PropertyValueBool",
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F3Included"
 					},
-					"id": "F3"
+					"id": "F3",
+					"groupCondition": 1
 				},
 				{
 					"type": "text",
@@ -236,19 +251,21 @@
 						"form": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F4Text"
-					}
+					},
+					"groupCondition": 1
 				},
 				{
 					"text": "Included",
 					"type": "switcher",
-					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Companions are listed in the order 4Affinity met them; modded ones on the vanilla affinity system appear once they've been your companion. A row showing - is empty.",
+					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Listed: the vanilla companions, and any follower on the vanilla affinity system (modded ones too) once they've followed you. \", following\" marks who's with you now; a row showing - is empty.",
 					"valueOptions": {
 						"sourceType": "PropertyValueBool",
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F4Included"
 					},
-					"id": "F4"
+					"id": "F4",
+					"groupCondition": 1
 				},
 				{
 					"type": "text",
@@ -257,19 +274,21 @@
 						"form": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F5Text"
-					}
+					},
+					"groupCondition": 1
 				},
 				{
 					"text": "Included",
 					"type": "switcher",
-					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Companions are listed in the order 4Affinity met them; modded ones on the vanilla affinity system appear once they've been your companion. A row showing - is empty.",
+					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Listed: the vanilla companions, and any follower on the vanilla affinity system (modded ones too) once they've followed you. \", following\" marks who's with you now; a row showing - is empty.",
 					"valueOptions": {
 						"sourceType": "PropertyValueBool",
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F5Included"
 					},
-					"id": "F5"
+					"id": "F5",
+					"groupCondition": 1
 				},
 				{
 					"type": "text",
@@ -278,19 +297,21 @@
 						"form": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F6Text"
-					}
+					},
+					"groupCondition": 1
 				},
 				{
 					"text": "Included",
 					"type": "switcher",
-					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Companions are listed in the order 4Affinity met them; modded ones on the vanilla affinity system appear once they've been your companion. A row showing - is empty.",
+					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Listed: the vanilla companions, and any follower on the vanilla affinity system (modded ones too) once they've followed you. \", following\" marks who's with you now; a row showing - is empty.",
 					"valueOptions": {
 						"sourceType": "PropertyValueBool",
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F6Included"
 					},
-					"id": "F6"
+					"id": "F6",
+					"groupCondition": 1
 				},
 				{
 					"type": "text",
@@ -299,19 +320,21 @@
 						"form": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F7Text"
-					}
+					},
+					"groupCondition": 1
 				},
 				{
 					"text": "Included",
 					"type": "switcher",
-					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Companions are listed in the order 4Affinity met them; modded ones on the vanilla affinity system appear once they've been your companion. A row showing - is empty.",
+					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Listed: the vanilla companions, and any follower on the vanilla affinity system (modded ones too) once they've followed you. \", following\" marks who's with you now; a row showing - is empty.",
 					"valueOptions": {
 						"sourceType": "PropertyValueBool",
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F7Included"
 					},
-					"id": "F7"
+					"id": "F7",
+					"groupCondition": 1
 				},
 				{
 					"type": "text",
@@ -320,19 +343,21 @@
 						"form": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F8Text"
-					}
+					},
+					"groupCondition": 1
 				},
 				{
 					"text": "Included",
 					"type": "switcher",
-					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Companions are listed in the order 4Affinity met them; modded ones on the vanilla affinity system appear once they've been your companion. A row showing - is empty.",
+					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Listed: the vanilla companions, and any follower on the vanilla affinity system (modded ones too) once they've followed you. \", following\" marks who's with you now; a row showing - is empty.",
 					"valueOptions": {
 						"sourceType": "PropertyValueBool",
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F8Included"
 					},
-					"id": "F8"
+					"id": "F8",
+					"groupCondition": 1
 				},
 				{
 					"type": "text",
@@ -341,19 +366,21 @@
 						"form": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F9Text"
-					}
+					},
+					"groupCondition": 1
 				},
 				{
 					"text": "Included",
 					"type": "switcher",
-					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Companions are listed in the order 4Affinity met them; modded ones on the vanilla affinity system appear once they've been your companion. A row showing - is empty.",
+					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Listed: the vanilla companions, and any follower on the vanilla affinity system (modded ones too) once they've followed you. \", following\" marks who's with you now; a row showing - is empty.",
 					"valueOptions": {
 						"sourceType": "PropertyValueBool",
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F9Included"
 					},
-					"id": "F9"
+					"id": "F9",
+					"groupCondition": 1
 				},
 				{
 					"type": "text",
@@ -362,19 +389,21 @@
 						"form": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F10Text"
-					}
+					},
+					"groupCondition": 1
 				},
 				{
 					"text": "Included",
 					"type": "switcher",
-					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Companions are listed in the order 4Affinity met them; modded ones on the vanilla affinity system appear once they've been your companion. A row showing - is empty.",
+					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Listed: the vanilla companions, and any follower on the vanilla affinity system (modded ones too) once they've followed you. \", following\" marks who's with you now; a row showing - is empty.",
 					"valueOptions": {
 						"sourceType": "PropertyValueBool",
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F10Included"
 					},
-					"id": "F10"
+					"id": "F10",
+					"groupCondition": 1
 				},
 				{
 					"type": "text",
@@ -383,19 +412,21 @@
 						"form": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F11Text"
-					}
+					},
+					"groupCondition": 1
 				},
 				{
 					"text": "Included",
 					"type": "switcher",
-					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Companions are listed in the order 4Affinity met them; modded ones on the vanilla affinity system appear once they've been your companion. A row showing - is empty.",
+					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Listed: the vanilla companions, and any follower on the vanilla affinity system (modded ones too) once they've followed you. \", following\" marks who's with you now; a row showing - is empty.",
 					"valueOptions": {
 						"sourceType": "PropertyValueBool",
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F11Included"
 					},
-					"id": "F11"
+					"id": "F11",
+					"groupCondition": 1
 				},
 				{
 					"type": "text",
@@ -404,19 +435,21 @@
 						"form": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F12Text"
-					}
+					},
+					"groupCondition": 1
 				},
 				{
 					"text": "Included",
 					"type": "switcher",
-					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Companions are listed in the order 4Affinity met them; modded ones on the vanilla affinity system appear once they've been your companion. A row showing - is empty.",
+					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Listed: the vanilla companions, and any follower on the vanilla affinity system (modded ones too) once they've followed you. \", following\" marks who's with you now; a row showing - is empty.",
 					"valueOptions": {
 						"sourceType": "PropertyValueBool",
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F12Included"
 					},
-					"id": "F12"
+					"id": "F12",
+					"groupCondition": 1
 				},
 				{
 					"type": "text",
@@ -425,19 +458,21 @@
 						"form": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F13Text"
-					}
+					},
+					"groupCondition": 1
 				},
 				{
 					"text": "Included",
 					"type": "switcher",
-					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Companions are listed in the order 4Affinity met them; modded ones on the vanilla affinity system appear once they've been your companion. A row showing - is empty.",
+					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Listed: the vanilla companions, and any follower on the vanilla affinity system (modded ones too) once they've followed you. \", following\" marks who's with you now; a row showing - is empty.",
 					"valueOptions": {
 						"sourceType": "PropertyValueBool",
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F13Included"
 					},
-					"id": "F13"
+					"id": "F13",
+					"groupCondition": 1
 				},
 				{
 					"type": "text",
@@ -446,19 +481,21 @@
 						"form": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F14Text"
-					}
+					},
+					"groupCondition": 1
 				},
 				{
 					"text": "Included",
 					"type": "switcher",
-					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Companions are listed in the order 4Affinity met them; modded ones on the vanilla affinity system appear once they've been your companion. A row showing - is empty.",
+					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Listed: the vanilla companions, and any follower on the vanilla affinity system (modded ones too) once they've followed you. \", following\" marks who's with you now; a row showing - is empty.",
 					"valueOptions": {
 						"sourceType": "PropertyValueBool",
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F14Included"
 					},
-					"id": "F14"
+					"id": "F14",
+					"groupCondition": 1
 				},
 				{
 					"type": "text",
@@ -467,19 +504,21 @@
 						"form": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F15Text"
-					}
+					},
+					"groupCondition": 1
 				},
 				{
 					"text": "Included",
 					"type": "switcher",
-					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Companions are listed in the order 4Affinity met them; modded ones on the vanilla affinity system appear once they've been your companion. A row showing - is empty.",
+					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Listed: the vanilla companions, and any follower on the vanilla affinity system (modded ones too) once they've followed you. \", following\" marks who's with you now; a row showing - is empty.",
 					"valueOptions": {
 						"sourceType": "PropertyValueBool",
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F15Included"
 					},
-					"id": "F15"
+					"id": "F15",
+					"groupCondition": 1
 				},
 				{
 					"type": "text",
@@ -488,23 +527,26 @@
 						"form": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F16Text"
-					}
+					},
+					"groupCondition": 1
 				},
 				{
 					"text": "Included",
 					"type": "switcher",
-					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Companions are listed in the order 4Affinity met them; modded ones on the vanilla affinity system appear once they've been your companion. A row showing - is empty.",
+					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Listed: the vanilla companions, and any follower on the vanilla affinity system (modded ones too) once they've followed you. \", following\" marks who's with you now; a row showing - is empty.",
 					"valueOptions": {
 						"sourceType": "PropertyValueBool",
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "F16Included"
 					},
-					"id": "F16"
+					"id": "F16",
+					"groupCondition": 1
 				},
 				{
 					"type": "section",
-					"text": "Male companions"
+					"text": "Male companions",
+					"groupCondition": 2
 				},
 				{
 					"type": "text",
@@ -513,19 +555,21 @@
 						"form": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M1Text"
-					}
+					},
+					"groupCondition": 2
 				},
 				{
 					"text": "Included",
 					"type": "switcher",
-					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Companions are listed in the order 4Affinity met them; modded ones on the vanilla affinity system appear once they've been your companion. A row showing - is empty.",
+					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Listed: the vanilla companions, and any follower on the vanilla affinity system (modded ones too) once they've followed you. \", following\" marks who's with you now; a row showing - is empty.",
 					"valueOptions": {
 						"sourceType": "PropertyValueBool",
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M1Included"
 					},
-					"id": "M1"
+					"id": "M1",
+					"groupCondition": 2
 				},
 				{
 					"type": "text",
@@ -534,19 +578,21 @@
 						"form": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M2Text"
-					}
+					},
+					"groupCondition": 2
 				},
 				{
 					"text": "Included",
 					"type": "switcher",
-					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Companions are listed in the order 4Affinity met them; modded ones on the vanilla affinity system appear once they've been your companion. A row showing - is empty.",
+					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Listed: the vanilla companions, and any follower on the vanilla affinity system (modded ones too) once they've followed you. \", following\" marks who's with you now; a row showing - is empty.",
 					"valueOptions": {
 						"sourceType": "PropertyValueBool",
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M2Included"
 					},
-					"id": "M2"
+					"id": "M2",
+					"groupCondition": 2
 				},
 				{
 					"type": "text",
@@ -555,19 +601,21 @@
 						"form": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M3Text"
-					}
+					},
+					"groupCondition": 2
 				},
 				{
 					"text": "Included",
 					"type": "switcher",
-					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Companions are listed in the order 4Affinity met them; modded ones on the vanilla affinity system appear once they've been your companion. A row showing - is empty.",
+					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Listed: the vanilla companions, and any follower on the vanilla affinity system (modded ones too) once they've followed you. \", following\" marks who's with you now; a row showing - is empty.",
 					"valueOptions": {
 						"sourceType": "PropertyValueBool",
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M3Included"
 					},
-					"id": "M3"
+					"id": "M3",
+					"groupCondition": 2
 				},
 				{
 					"type": "text",
@@ -576,19 +624,21 @@
 						"form": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M4Text"
-					}
+					},
+					"groupCondition": 2
 				},
 				{
 					"text": "Included",
 					"type": "switcher",
-					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Companions are listed in the order 4Affinity met them; modded ones on the vanilla affinity system appear once they've been your companion. A row showing - is empty.",
+					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Listed: the vanilla companions, and any follower on the vanilla affinity system (modded ones too) once they've followed you. \", following\" marks who's with you now; a row showing - is empty.",
 					"valueOptions": {
 						"sourceType": "PropertyValueBool",
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M4Included"
 					},
-					"id": "M4"
+					"id": "M4",
+					"groupCondition": 2
 				},
 				{
 					"type": "text",
@@ -597,19 +647,21 @@
 						"form": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M5Text"
-					}
+					},
+					"groupCondition": 2
 				},
 				{
 					"text": "Included",
 					"type": "switcher",
-					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Companions are listed in the order 4Affinity met them; modded ones on the vanilla affinity system appear once they've been your companion. A row showing - is empty.",
+					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Listed: the vanilla companions, and any follower on the vanilla affinity system (modded ones too) once they've followed you. \", following\" marks who's with you now; a row showing - is empty.",
 					"valueOptions": {
 						"sourceType": "PropertyValueBool",
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M5Included"
 					},
-					"id": "M5"
+					"id": "M5",
+					"groupCondition": 2
 				},
 				{
 					"type": "text",
@@ -618,19 +670,21 @@
 						"form": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M6Text"
-					}
+					},
+					"groupCondition": 2
 				},
 				{
 					"text": "Included",
 					"type": "switcher",
-					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Companions are listed in the order 4Affinity met them; modded ones on the vanilla affinity system appear once they've been your companion. A row showing - is empty.",
+					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Listed: the vanilla companions, and any follower on the vanilla affinity system (modded ones too) once they've followed you. \", following\" marks who's with you now; a row showing - is empty.",
 					"valueOptions": {
 						"sourceType": "PropertyValueBool",
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M6Included"
 					},
-					"id": "M6"
+					"id": "M6",
+					"groupCondition": 2
 				},
 				{
 					"type": "text",
@@ -639,19 +693,21 @@
 						"form": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M7Text"
-					}
+					},
+					"groupCondition": 2
 				},
 				{
 					"text": "Included",
 					"type": "switcher",
-					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Companions are listed in the order 4Affinity met them; modded ones on the vanilla affinity system appear once they've been your companion. A row showing - is empty.",
+					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Listed: the vanilla companions, and any follower on the vanilla affinity system (modded ones too) once they've followed you. \", following\" marks who's with you now; a row showing - is empty.",
 					"valueOptions": {
 						"sourceType": "PropertyValueBool",
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M7Included"
 					},
-					"id": "M7"
+					"id": "M7",
+					"groupCondition": 2
 				},
 				{
 					"type": "text",
@@ -660,19 +716,21 @@
 						"form": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M8Text"
-					}
+					},
+					"groupCondition": 2
 				},
 				{
 					"text": "Included",
 					"type": "switcher",
-					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Companions are listed in the order 4Affinity met them; modded ones on the vanilla affinity system appear once they've been your companion. A row showing - is empty.",
+					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Listed: the vanilla companions, and any follower on the vanilla affinity system (modded ones too) once they've followed you. \", following\" marks who's with you now; a row showing - is empty.",
 					"valueOptions": {
 						"sourceType": "PropertyValueBool",
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M8Included"
 					},
-					"id": "M8"
+					"id": "M8",
+					"groupCondition": 2
 				},
 				{
 					"type": "text",
@@ -681,19 +739,21 @@
 						"form": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M9Text"
-					}
+					},
+					"groupCondition": 2
 				},
 				{
 					"text": "Included",
 					"type": "switcher",
-					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Companions are listed in the order 4Affinity met them; modded ones on the vanilla affinity system appear once they've been your companion. A row showing - is empty.",
+					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Listed: the vanilla companions, and any follower on the vanilla affinity system (modded ones too) once they've followed you. \", following\" marks who's with you now; a row showing - is empty.",
 					"valueOptions": {
 						"sourceType": "PropertyValueBool",
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M9Included"
 					},
-					"id": "M9"
+					"id": "M9",
+					"groupCondition": 2
 				},
 				{
 					"type": "text",
@@ -702,19 +762,21 @@
 						"form": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M10Text"
-					}
+					},
+					"groupCondition": 2
 				},
 				{
 					"text": "Included",
 					"type": "switcher",
-					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Companions are listed in the order 4Affinity met them; modded ones on the vanilla affinity system appear once they've been your companion. A row showing - is empty.",
+					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Listed: the vanilla companions, and any follower on the vanilla affinity system (modded ones too) once they've followed you. \", following\" marks who's with you now; a row showing - is empty.",
 					"valueOptions": {
 						"sourceType": "PropertyValueBool",
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M10Included"
 					},
-					"id": "M10"
+					"id": "M10",
+					"groupCondition": 2
 				},
 				{
 					"type": "text",
@@ -723,19 +785,21 @@
 						"form": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M11Text"
-					}
+					},
+					"groupCondition": 2
 				},
 				{
 					"text": "Included",
 					"type": "switcher",
-					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Companions are listed in the order 4Affinity met them; modded ones on the vanilla affinity system appear once they've been your companion. A row showing - is empty.",
+					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Listed: the vanilla companions, and any follower on the vanilla affinity system (modded ones too) once they've followed you. \", following\" marks who's with you now; a row showing - is empty.",
 					"valueOptions": {
 						"sourceType": "PropertyValueBool",
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M11Included"
 					},
-					"id": "M11"
+					"id": "M11",
+					"groupCondition": 2
 				},
 				{
 					"type": "text",
@@ -744,19 +808,21 @@
 						"form": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M12Text"
-					}
+					},
+					"groupCondition": 2
 				},
 				{
 					"text": "Included",
 					"type": "switcher",
-					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Companions are listed in the order 4Affinity met them; modded ones on the vanilla affinity system appear once they've been your companion. A row showing - is empty.",
+					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Listed: the vanilla companions, and any follower on the vanilla affinity system (modded ones too) once they've followed you. \", following\" marks who's with you now; a row showing - is empty.",
 					"valueOptions": {
 						"sourceType": "PropertyValueBool",
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M12Included"
 					},
-					"id": "M12"
+					"id": "M12",
+					"groupCondition": 2
 				},
 				{
 					"type": "text",
@@ -765,19 +831,21 @@
 						"form": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M13Text"
-					}
+					},
+					"groupCondition": 2
 				},
 				{
 					"text": "Included",
 					"type": "switcher",
-					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Companions are listed in the order 4Affinity met them; modded ones on the vanilla affinity system appear once they've been your companion. A row showing - is empty.",
+					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Listed: the vanilla companions, and any follower on the vanilla affinity system (modded ones too) once they've followed you. \", following\" marks who's with you now; a row showing - is empty.",
 					"valueOptions": {
 						"sourceType": "PropertyValueBool",
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M13Included"
 					},
-					"id": "M13"
+					"id": "M13",
+					"groupCondition": 2
 				},
 				{
 					"type": "text",
@@ -786,19 +854,21 @@
 						"form": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M14Text"
-					}
+					},
+					"groupCondition": 2
 				},
 				{
 					"text": "Included",
 					"type": "switcher",
-					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Companions are listed in the order 4Affinity met them; modded ones on the vanilla affinity system appear once they've been your companion. A row showing - is empty.",
+					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Listed: the vanilla companions, and any follower on the vanilla affinity system (modded ones too) once they've followed you. \", following\" marks who's with you now; a row showing - is empty.",
 					"valueOptions": {
 						"sourceType": "PropertyValueBool",
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M14Included"
 					},
-					"id": "M14"
+					"id": "M14",
+					"groupCondition": 2
 				},
 				{
 					"type": "text",
@@ -807,19 +877,21 @@
 						"form": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M15Text"
-					}
+					},
+					"groupCondition": 2
 				},
 				{
 					"text": "Included",
 					"type": "switcher",
-					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Companions are listed in the order 4Affinity met them; modded ones on the vanilla affinity system appear once they've been your companion. A row showing - is empty.",
+					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Listed: the vanilla companions, and any follower on the vanilla affinity system (modded ones too) once they've followed you. \", following\" marks who's with you now; a row showing - is empty.",
 					"valueOptions": {
 						"sourceType": "PropertyValueBool",
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M15Included"
 					},
-					"id": "M15"
+					"id": "M15",
+					"groupCondition": 2
 				},
 				{
 					"type": "text",
@@ -828,19 +900,21 @@
 						"form": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M16Text"
-					}
+					},
+					"groupCondition": 2
 				},
 				{
 					"text": "Included",
 					"type": "switcher",
-					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Companions are listed in the order 4Affinity met them; modded ones on the vanilla affinity system appear once they've been your companion. A row showing - is empty.",
+					"help": "Off leaves the companion above out: no offers, no scene after sleeping. Listed: the vanilla companions, and any follower on the vanilla affinity system (modded ones too) once they've followed you. \", following\" marks who's with you now; a row showing - is empty.",
 					"valueOptions": {
 						"sourceType": "PropertyValueBool",
 						"sourceForm": "4Affinity.esp|800",
 						"scriptName": "FourAffinityQuest",
 						"propertyName": "M16Included"
 					},
-					"id": "M16"
+					"id": "M16",
+					"groupCondition": 2
 				}
 			]
 		}

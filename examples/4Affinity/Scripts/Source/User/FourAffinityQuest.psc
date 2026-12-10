@@ -50,7 +50,8 @@ int ID_ROMANCED_ONLY = 0x803 const    ; 1: threshold offers only for a romanced 
 int ID_AFFINITY_REWARD = 0x804 const  ; affinity added when the companion climaxed
 int ID_OFFER_MESSAGE = 0x805 const    ; "Yes" / "Not now"
 int ID_SLEEP_MODE = 0x806 const       ; after sleeping: 0 off, 1 any companion, 2 romanced only
-int ID_WHO = 0x807 const              ; 0 everyone, 1 female companions only, 2 male only
+int ID_FEMALE = 0x808 const           ; 1: female companions take part (MCM switch)
+int ID_MALE = 0x809 const             ; 1: male companions take part (MCM switch)
 int SLOTS = 16 const                  ; rows per list on the MCM's Companions page
 
 ; --- State -------------------------------------------------------------------
@@ -69,6 +70,10 @@ Struct CompanionRecord
 	{their personal quest was completed when last checked}
 	bool Excluded = false
 	{left out: nothing is offered or started with them}
+	int Quiet = 0
+	{checks in a row out of dialogue}
+	int ShownAffinity = -100000
+	{the affinity their Companions row shows}
 EndStruct
 
 ; A companion's personal quest started by an affinity talk.
@@ -93,9 +98,9 @@ float MAX_DISTANCE = 2000.0 const
 CompanionRecord[] Records
 Actor[] FemaleOverrides  ; listed as female though their base isn't (Ada, a robot)
 PersonalQuest[] PersonalQuests
-Actor Watched
+Actor[] Following        ; every follower on the affinity system with the player now
+Actor[] SkippedFollowers ; followers without it, logged once each
 Actor SleepCompanion
-int Quiet = 0
 
 int ActiveThread = -1
 Actor ActiveCompanion
@@ -127,44 +132,98 @@ Function Setup()
 	AddVanillaPersonalQuests()
 	AddVanillaCompanions()
 	RemoveDuplicateRecords()
-	Watch(FollowersScript.GetScript().Companion.GetActorReference())
+	UpdateFollowing()
 	RegisterForMCM()
 	RefreshMCM()
-	Log("ready, watching " + Watched)
+	StartTimer(POLL_IDLE, TIMER_POLL)
+	Log("ready, following you: " + Following)
 EndFunction
 
-; --- Which companion -----------------------------------------------------------
+; --- Which companions ---------------------------------------------------------
+;
+; Every follower counts, not only the vanilla "Companion" slot: mods that let
+; several companions follow (and modded companions) put them in Followers'
+; ActiveCompanions or among Game.GetPlayerFollowers(). Any of them with
+; CompanionActorScript (the vanilla affinity system) is watched and listed on
+; the Companions page; the others are logged once and ignored.
 
 Event FollowersScript.CompanionChange(FollowersScript akSender, Var[] akArgs)
-	Actor who = akArgs[0] as Actor
-	bool isNowCompanion = akArgs[1] as bool
-	if isNowCompanion
-		Watch(who)
-	elseif who == Watched
-		Watch(None)
-	endif
+	UpdateFollowing()
+	StartTimer(POLL_WATCH, TIMER_POLL)
 EndEvent
 
-Function Watch(Actor akWho)
-	if Watched && Watched != akWho
-		UnregisterForRemoteEvent(Watched, "OnPlayerDialogueTarget")
+Function UpdateFollowing()
+	Actor[] found  ; None until someone is found: Papyrus arrays start at one element
+	FollowersScript followers = FollowersScript.GetScript()
+	int i = 0
+	int count = followers.ActiveCompanions.GetCount()
+	while i < count
+		found = AddFollower(found, followers.ActiveCompanions.GetAt(i) as Actor)
+		i += 1
+	endwhile
+	Actor[] teammates = Game.GetPlayerFollowers()
+	i = 0
+	while teammates && i < teammates.Length
+		found = AddFollower(found, teammates[i])
+		i += 1
+	endwhile
+
+	; Dialogue events for whoever joined; drop them for whoever left.
+	i = 0
+	while Following && i < Following.Length
+		if !found || found.Find(Following[i]) < 0
+			UnregisterForRemoteEvent(Following[i], "OnPlayerDialogueTarget")
+		endif
+		i += 1
+	endwhile
+	bool added = false
+	i = 0
+	while found && i < found.Length
+		if !Following || Following.Find(found[i]) < 0
+			RegisterForRemoteEvent(found[i], "OnPlayerDialogueTarget")
+			if !Records || Records.FindStruct("Who", found[i]) < 0
+				Log("found a new companion on the affinity system: " + NameOf(found[i]) + " " + found[i])
+				added = true
+			endif
+			RecordFor(found[i])
+		endif
+		i += 1
+	endwhile
+	Following = found
+	if added
+		RefreshMCM()
 	endif
-	Watched = None
-	Quiet = 0
-	if !(akWho as CompanionActorScript)  ; Dogmeat, a modded follower without affinity
-		CancelTimer(TIMER_POLL)
-		return
-	endif
-	Watched = akWho
-	RecordFor(akWho)
-	RegisterForRemoteEvent(akWho, "OnPlayerDialogueTarget")
-	StartTimer(POLL_IDLE, TIMER_POLL)
 EndFunction
 
-; The player started talking to the companion: check every second until it's over.
+; Returns akFound with akWho added if they're on the affinity system.
+Actor[] Function AddFollower(Actor[] akFound, Actor akWho)
+	if !akWho || (akFound && akFound.Find(akWho) >= 0)
+		return akFound
+	endif
+	if akWho as CompanionActorScript
+		if !akFound
+			akFound = new Actor[1]
+			akFound[0] = akWho
+		else
+			akFound.Add(akWho)
+		endif
+	elseif !SkippedFollowers || SkippedFollowers.Find(akWho) < 0
+		if !SkippedFollowers
+			SkippedFollowers = new Actor[1]
+			SkippedFollowers[0] = akWho
+		else
+			SkippedFollowers.Add(akWho)
+		endif
+		Log(NameOf(akWho) + " " + akWho + " follows you but has no CompanionActorScript (no affinity): ignored")
+	endif
+	return akFound
+EndFunction
+
+; The player started talking to a companion: check every second until it's over.
 Event ObjectReference.OnPlayerDialogueTarget(ObjectReference akSender)
-	if akSender == Watched
-		Quiet = 0
+	Actor who = akSender as Actor
+	if who && Following && Following.Find(who) >= 0
+		Records[RecordFor(who)].Quiet = 0
 		StartTimer(POLL_WATCH, TIMER_POLL)
 	endif
 EndEvent
@@ -172,8 +231,28 @@ EndEvent
 ; --- Watching the affinity values ----------------------------------------------
 
 Event OnTimer(int aiTimerID)
-	if aiTimerID == TIMER_POLL && Watched
-		StartTimer(Check(), TIMER_POLL)
+	if aiTimerID == TIMER_POLL
+		UpdateFollowing()
+		float delay = POLL_IDLE
+		bool affinityChanged = false
+		int i = 0
+		while Following && i < Following.Length
+			Actor who = Following[i]
+			float next = Check(who)
+			if next < delay
+				delay = next
+			endif
+			int row = RecordFor(who)
+			int affinity = who.GetValue(FollowersScript.GetScript().CA_Affinity) as int
+			if Records[row].ShownAffinity != affinity
+				affinityChanged = true
+			endif
+			i += 1
+		endwhile
+		if affinityChanged
+			RefreshMCM()  ; MCM reads the rows' texts when its menu opens: keep them current
+		endif
+		StartTimer(delay, TIMER_POLL)
 	elseif aiTimerID == TIMER_SLEEP
 		AfterSleep()
 	endif
@@ -181,28 +260,35 @@ EndEvent
 
 ; --- After sleeping ------------------------------------------------------------
 
+; With several companions, each nearby one rolls in turn; the first to pass joins you.
 Event OnPlayerSleepStop(bool abInterrupted, ObjectReference akBed)
-	if abInterrupted || !Watched
-		return
-	endif
-	CompanionActorScript ca = Watched as CompanionActorScript
 	int mode = Setting(ID_SLEEP_MODE)
-	if !ca || mode == 0 || (mode == 2 && !ca.IsRomantic()) || !IsAllowed(Watched)
+	if abInterrupted || mode == 0
 		return
 	endif
-	float chance = SleepChance(ca)
-	float roll = Utility.RandomFloat(0.0, 100.0)
-	Log("slept, " + Watched + " affinity " + Watched.GetValue(FollowersScript.GetScript().CA_Affinity) + " = " + chance + "% chance, rolled " + roll)
-	if roll < chance
-		SleepCompanion = Watched
-		StartTimer(SLEEP_DELAY, TIMER_SLEEP)
-	endif
+	UpdateFollowing()
+	int i = 0
+	while Following && i < Following.Length
+		Actor who = Following[i]
+		CompanionActorScript ca = who as CompanionActorScript
+		if ca && !(mode == 2 && !ca.IsRomantic()) && IsAllowed(who) && CanStart(who)
+			float chance = SleepChance(ca)
+			float roll = Utility.RandomFloat(0.0, 100.0)
+			Log("slept, " + NameOf(who) + " affinity " + who.GetValue(FollowersScript.GetScript().CA_Affinity) + " = " + chance + "% chance, rolled " + roll)
+			if roll < chance
+				SleepCompanion = who
+				StartTimer(SLEEP_DELAY, TIMER_SLEEP)
+				return
+			endif
+		endif
+		i += 1
+	endwhile
 EndEvent
 
 Function AfterSleep()
 	Actor who = SleepCompanion
 	SleepCompanion = None
-	if !who || who != Watched
+	if !who || !Following || Following.Find(who) < 0
 		return
 	endif
 	if InDialogue(who) || !CanStart(who)
@@ -215,7 +301,7 @@ EndFunction
 ; Affinity as a percentage of Infatuation (CA_T1_Infatuation, 1000 in vanilla),
 ; 0 to 100: 250 affinity is 25, Infatuation or more is 100.
 float Function SleepChance(CompanionActorScript ca)
-	float full = ca.InfatuationThreshold.GetValue()
+	float full = InfatuationValue(ca)
 	if full <= 0
 		return 0.0
 	endif
@@ -228,9 +314,17 @@ float Function SleepChance(CompanionActorScript ca)
 	return chance
 EndFunction
 
-; One look at the companion; returns when to look again.
-float Function Check()
-	Actor who = Watched
+; Infatuation's value for this companion: their InfatuationThreshold global
+; (CA_T1_Infatuation, 1000), or 1000 when a companion leaves it unfilled.
+float Function InfatuationValue(CompanionActorScript ca)
+	if ca.InfatuationThreshold
+		return ca.InfatuationThreshold.GetValue()
+	endif
+	return 1000.0
+EndFunction
+
+; One look at a companion; returns when to look again.
+float Function Check(Actor who)
 	CompanionActorScript ca = who as CompanionActorScript
 	if !ca || ca.IsDead()
 		return POLL_IDLE
@@ -245,10 +339,10 @@ float Function Check()
 	endif
 
 	if InDialogue(who)
-		Quiet = 0
+		rec.Quiet = 0
 		return POLL_WATCH
 	endif
-	Quiet += 1
+	rec.Quiet += 1
 
 	; Romance: RomanceSuccess() sets CA_IsRomantic to 1 once the charisma check passes.
 	bool romantic = ca.IsRomantic()
@@ -296,7 +390,7 @@ float Function Check()
 	if rec.Pending == PENDING_NONE
 		return POLL_IDLE
 	endif
-	if Quiet < QUIET_TICKS || !CanStart(who)
+	if rec.Quiet < QUIET_TICKS || !CanStart(who)
 		return POLL_WATCH
 	endif
 	int kind = rec.Pending
@@ -328,7 +422,7 @@ bool Function WantsThresholdOffer(CompanionActorScript ca, float afHighest, bool
 	if !abRomantic && ca.GetValue(FollowersScript.GetScript().CA_IsRomanceableNow) == 1
 		return false
 	endif
-	float required = ca.InfatuationThreshold.GetValue()
+	float required = InfatuationValue(ca)
 	if mode == 1
 		required = AdmirationValue(ca)
 	endif
@@ -338,11 +432,11 @@ EndFunction
 ; Admiration is the major threshold just below Infatuation (CA_T2_Admiration in
 ; the vanilla companions); read from the companion's own ThresholdData_Array.
 float Function AdmirationValue(CompanionActorScript ca)
-	float top = ca.InfatuationThreshold.GetValue()
+	float top = InfatuationValue(ca)
 	float best = top
 	bool found = false
 	int i = 0
-	while i < ca.ThresholdData_Array.Length
+	while ca.ThresholdData_Array && i < ca.ThresholdData_Array.Length
 		CompanionActorScript:ThresholdData data = ca.ThresholdData_Array[i]
 		if data.IsMajorAffinityThreshold && data.Threshold_Global
 			float value = data.Threshold_Global.GetValue()
@@ -477,18 +571,15 @@ EndFunction
 
 ; --- Leaving companions out ---------------------------------------------------
 
-; Not left out, and passing the female/male only setting.
+; Not left out, and their list (Female / Male companions) switched on.
 bool Function IsAllowed(Actor akWho)
 	if !akWho || IsExcluded(akWho)
 		return false
 	endif
-	int who = Setting(ID_WHO)
-	if who == 1
-		return IsFemale(akWho)
-	elseif who == 2
-		return !IsFemale(akWho)
+	if IsFemale(akWho)
+		return Setting(ID_FEMALE, 1) == 1
 	endif
-	return true
+	return Setting(ID_MALE, 1) == 1
 EndFunction
 
 bool Function IsFemale(Actor akWho)
@@ -646,18 +737,18 @@ bool[] FilledIncluded    ; each row's switch when filled, to see which ones you 
 bool FilledCurrent
 
 Function RegisterForMCM()
-	RegisterForExternalEvent("OnMCMMenuOpen", "OnMCMMenuOpen")
-	RegisterForExternalEvent("OnMCMMenuClose", "OnMCMMenuClose")
+	; MCM sends "OnMCMMenuOpen|<mod>" and "OnMCMMenuClose|<mod>" without arguments
+	; (MCM_Menu.as SendExternalEvent); plain "OnMCMMenuOpen" is any mod's page.
+	RegisterForExternalEvent("OnMCMMenuOpen|" + MOD_NAME, "OnMCMMenuOpen")
+	RegisterForExternalEvent("OnMCMMenuClose|" + MOD_NAME, "OnMCMMenuClose")
 	RegisterForExternalEvent("OnMCMSettingChange|" + MOD_NAME, "OnMCMSettingChange")
 EndFunction
 
 ; MCM's events are Functions, as 4Stim's mod events (MCM.psc: OnMCMMenuOpen(string
 ; modName), OnMCMMenuClose(string modName), OnMCMSettingChange(string modName, string id)).
-Function OnMCMMenuOpen(string asModName)
-	if asModName == MOD_NAME
-		RefreshMCM()
-		RefreshMenu()
-	endif
+Function OnMCMMenuOpen(string asModName = "")
+	RefreshMCM()
+	RefreshMenu()
 EndFunction
 
 Function OnMCMSettingChange(string asModName, string asID)
@@ -667,8 +758,8 @@ Function OnMCMSettingChange(string asModName, string asID)
 	endif
 EndFunction
 
-Function OnMCMMenuClose(string asModName)
-	if asModName == MOD_NAME && SyncFromMCM()
+Function OnMCMMenuClose(string asModName = "")
+	if SyncFromMCM()
 		RefreshMCM()
 	endif
 EndFunction
@@ -983,7 +1074,12 @@ EndFunction
 ; "Piper: affinity 250 (25%), romanced"
 string Function RowText(Actor akWho)
 	CompanionActorScript ca = akWho as CompanionActorScript
-	string text = NameOf(akWho) + ": affinity " + (akWho.GetValue(FollowersScript.GetScript().CA_Affinity) as int) + " (" + (SleepChance(ca) as int) + "%)"
+	int affinity = akWho.GetValue(FollowersScript.GetScript().CA_Affinity) as int
+	Records[RecordFor(akWho)].ShownAffinity = affinity
+	string text = NameOf(akWho) + ": affinity " + affinity + " (" + (SleepChance(ca) as int) + "%)"
+	if Following && Following.Find(akWho) >= 0
+		text += ", following"
+	endif
 	if ca.IsRomantic()
 		text += ", romanced"
 	endif
@@ -1009,6 +1105,9 @@ Actor Function CurrentCompanion()
 	Actor who = FollowersScript.GetScript().Companion.GetActorReference()
 	if who as CompanionActorScript
 		return who
+	endif
+	if Following
+		return Following[0]  ; several followers, none in the vanilla Companion slot
 	endif
 	return None
 EndFunction
@@ -1127,10 +1226,10 @@ Function RemoveDuplicateRecords()
 	endwhile
 EndFunction
 
-int Function Setting(int aiFormID)
+int Function Setting(int aiFormID, int aiDefault = 0)
 	GlobalVariable setting = Game.GetFormFromFile(aiFormID, PLUGIN) as GlobalVariable
 	if !setting
-		return 0
+		return aiDefault
 	endif
 	return setting.GetValue() as int
 EndFunction

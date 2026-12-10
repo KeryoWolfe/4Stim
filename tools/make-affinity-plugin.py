@@ -10,7 +10,9 @@ with
   804 GLOB FourAffinity_AffinityReward   0 (default): affinity added after a scene
   805 MESG FourAffinity_Offer            "Yes" / "Not now" / "Never with them"
   806 GLOB FourAffinity_SleepMode        after sleeping: 0 off, 1 any companion (default), 2 romanced only
-  807 GLOB FourAffinity_Who              0 everyone (default), 1 female companions only, 2 male only
+  808 GLOB FourAffinity_Female           1 (default): female companions take part (MCM switch)
+  809 GLOB FourAffinity_Male             1 (default): male companions take part (MCM switch)
+  (807, FourAffinity_Who, was replaced by these two switches)
 
 The script reads its forms with Game.GetFormFromFile, so the quest's script
 has no properties to fill. Record layouts follow xEdit's wbDefinitionsFO4.pas.
@@ -88,7 +90,8 @@ def main(out):
         glob(0x803, 'FourAffinity_RomancedOnly', 0),
         glob(0x804, 'FourAffinity_AffinityReward', 0),
         glob(0x806, 'FourAffinity_SleepMode', 1),
-        glob(0x807, 'FourAffinity_Who', 0),
+        glob(0x808, 'FourAffinity_Female', 1),
+        glob(0x809, 'FourAffinity_Male', 1),
     ]
     messages = [message(0x805, 'FourAffinity_Offer', '',
                         'Your companion lingers close, the conversation still hanging in the air.\n\nSpend some time together?',
@@ -96,7 +99,7 @@ def main(out):
     groups = [('GLOB', globs), ('MESG', messages), ('QUST', quests)]
     count = sum(len(r) for _, r in groups) + len(groups)
     header = record('TES4', 0, b''.join([
-        sub('HEDR', struct.pack('<fII', 1.0, count, 0x808)),
+        sub('HEDR', struct.pack('<fII', 1.0, count, 0x80A)),
         sub('CNAM', zstr('4Stim')),
         sub('SNAM', zstr("4Stim's example mod for its Papyrus API: a companion's affinity talk or passed romance check leads to a 4Stim scene.")),
         sub('MAST', zstr('Fallout4.esm')),
