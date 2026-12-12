@@ -74,6 +74,12 @@ Struct CompanionRecord
 	{checks in a row out of dialogue}
 	int ShownAffinity = -100000
 	{the affinity their Companions row shows}
+	int TierTicks = 0
+	{checks in a row that saw a new threshold with no talk queued}
+	int DialogueTicks = 0
+	{checks in a row that saw them in a scene}
+	float PendingSince = 0.0
+	{real time the offer started waiting}
 EndStruct
 
 ; A companion's personal quest started by an affinity talk.
@@ -94,6 +100,8 @@ float POLL_IDLE = 5.0 const   ; a companion with the player, nothing happening
 float POLL_WATCH = 1.0 const  ; in a conversation, or an offer waiting
 int QUIET_TICKS = 2 const     ; seconds out of dialogue before an offer shows
 float MAX_DISTANCE = 2000.0 const
+float PENDING_TIMEOUT = 120.0 const  ; seconds an offer waits for the right moment, then it's dropped
+int SCENE_TICKS = 60 const           ; a scene longer than this many checks isn't a conversation
 
 CompanionRecord[] Records
 Actor[] FemaleOverrides  ; listed as female though their base isn't (Ada, a robot)
@@ -340,9 +348,11 @@ float Function Check(Actor who)
 
 	if InDialogue(who)
 		rec.Quiet = 0
+		rec.DialogueTicks += 1
 		return POLL_WATCH
 	endif
 	rec.Quiet += 1
+	rec.DialogueTicks = 0
 
 	; Romance: RomanceSuccess() sets CA_IsRomantic to 1 once the charisma check passes.
 	bool romantic = ca.IsRomantic()
@@ -363,16 +373,25 @@ float Function Check(Actor who)
 	bool questRunning = personal != None && personal.IsRunning() && !personal.IsCompleted()
 	if personal && !rec.QuestDone && personal.IsCompleted()
 		rec.QuestDone = true
+		Log(who + " personal quest " + personal + " completed")
 		if rec.Pending == PENDING_NONE && WantsQuestOffer(romantic)
 			rec.Pending = PENDING_QUEST
-			Log(who + " personal quest " + personal + " completed")
 		endif
 	endif
 
 	; Thresholds: CA_HighestThreshold rises when a major threshold is reached, and
 	; CA_WantsToTalk goes back to 0 when its talk has played (FinishedScene...).
+	; A threshold talk queues CA_WantsToTalk (SawTalk). Companions that never queue
+	; one (some modded ones talk in their own dialogue) count once the new
+	; threshold has stood for two checks with no talk queued.
 	float highest = who.GetValue(followers.CA_HighestThreshold)
-	if rec.Pending == PENDING_NONE && highest > rec.OfferedTier && rec.SawTalk && wantsToTalk == 0
+	if highest > rec.OfferedTier && wantsToTalk == 0
+		rec.TierTicks += 1
+	else
+		rec.TierTicks = 0
+	endif
+	if rec.Pending == PENDING_NONE && highest > rec.OfferedTier && wantsToTalk == 0 && (rec.SawTalk || rec.TierTicks >= 2)
+		rec.TierTicks = 0
 		rec.OfferedTier = highest
 		rec.SawTalk = false
 		if questRunning
@@ -388,6 +407,16 @@ float Function Check(Actor who)
 		rec.Pending = PENDING_NONE
 	endif
 	if rec.Pending == PENDING_NONE
+		rec.PendingSince = 0.0
+		return POLL_IDLE
+	endif
+	float now = Utility.GetCurrentRealTime()
+	if rec.PendingSince <= 0.0
+		rec.PendingSince = now
+	elseif now - rec.PendingSince > PENDING_TIMEOUT
+		Log(who + " offer dropped: no good moment within " + (PENDING_TIMEOUT as int) + " s (combat, too far, unloaded or in a scene)")
+		rec.Pending = PENDING_NONE
+		rec.PendingSince = 0.0
 		return POLL_IDLE
 	endif
 	if rec.Quiet < QUIET_TICKS || !CanStart(who)
@@ -395,6 +424,7 @@ float Function Check(Actor who)
 	endif
 	int kind = rec.Pending
 	rec.Pending = PENDING_NONE
+	rec.PendingSince = 0.0
 	if kind == PENDING_ROMANCE && Setting(ID_ROMANCE_MODE) == 2
 		StartScene(who, "romance")
 	else
@@ -450,9 +480,24 @@ float Function AdmirationValue(CompanionActorScript ca)
 	return best
 EndFunction
 
+; Talking, or in a scene (the vanilla affinity talks are scenes). Not
+; GetDialogueTarget: it keeps naming the last person talked to after the
+; conversation ends, so offers waited until the player spoke to someone else
+; (in game: Cait's and Mollie's romance scenes started minutes later, right
+; after talking to people in Diamond City). A scene running longer than
+; SCENE_TICKS checks is an idle or ambient one, not the talk.
 bool Function InDialogue(Actor akWho)
-	Actor player = Game.GetPlayer()
-	return akWho.IsTalking() || akWho.GetDialogueTarget() == player || player.GetDialogueTarget() == akWho
+	if akWho.IsTalking()
+		return true
+	endif
+	if !akWho.IsInScene()
+		return false
+	endif
+	if !Records
+		return true
+	endif
+	int i = Records.FindStruct("Who", akWho)
+	return i < 0 || Records[i].DialogueTicks < SCENE_TICKS
 EndFunction
 
 bool Function CanStart(Actor akWho)

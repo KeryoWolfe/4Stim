@@ -171,3 +171,11 @@ there. Still open from them: 2.2 (weapon drawn: built, untested), 2.6
 (tongue position: untested), 2.7 (penis clipping: animation-level), 2.11
 (first person: not tested in 0.4, owner), 2.12 and 2.16 (1.10.163 tester:
 need their logs with the current build).
+
+## 4Affinity in the owner's game (2026-12-11, NG, heavy load order)
+
+- Works: names and lists on the Companions page; modded companions found (Mollie, Darlene, Ivy, Nora, Buttons, Molly); followers without CompanionActorScript logged and ignored; the sleep chance (Cait 48%, rolled 29, scene started); romance scenes for Cait and Mollie.
+- Fail: the romance scenes started minutes after the romance (in Diamond City). Cause found in code: InDialogue used GetDialogueTarget, which keeps naming the last person talked to, so the offer waited until the player talked to someone else. Fixed (IsTalking / IsInScene, capped); offers now drop after 120 s instead of firing later elsewhere.
+- Fail: no threshold offers for Mollie or Nora. Likely cause: the check needed CA_WantsToTalk to be seen (the vanilla talk queue), which modded companions may not use. Fixed: a new threshold that stands for two checks with no talk queued counts too.
+- Not logged: Cait's Benign Intervention completion (COMCaitQuest completes at stage 255). The romance was detected in the same check and took the pending slot; the completion is now logged regardless.
+- The Papyrus VM was overloaded at 10:35 PM (suspended stacks over the warning threshold, 146 of them Dixie:DixieBaseGameComments), which also delays any script's timers, 4Affinity's included.
