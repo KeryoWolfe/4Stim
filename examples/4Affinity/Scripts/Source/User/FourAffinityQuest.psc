@@ -52,6 +52,10 @@ int ID_OFFER_MESSAGE = 0x805 const    ; "Yes" / "Not now"
 int ID_SLEEP_MODE = 0x806 const       ; after sleeping: 0 off, 1 any companion, 2 romanced only
 int ID_FEMALE = 0x808 const           ; 1: female companions take part (MCM switch)
 int ID_MALE = 0x809 const             ; 1: male companions take part (MCM switch)
+int ID_CHOICE_GLOBAL = 0x80A const    ; 80A..811: 1 while that chooser row shows a companion
+int ID_CHOOSE_MESSAGE = 0x812 const   ; "Who joins you?": <Alias=Choice1..8>, Nobody
+int ID_CHOOSER_QUEST = 0x813 const    ; its aliases Choice1..8 give the names
+int CHOICES = 8 const
 int SLOTS = 16 const                  ; rows per list on the MCM's Companions page
 
 ; --- State -------------------------------------------------------------------
@@ -124,6 +128,7 @@ CustomAffinity[] CustomAffinities
 Actor[] Following        ; every follower on the affinity system with the player now
 Actor[] SkippedFollowers ; followers without it, logged once each
 Actor SleepCompanion
+Actor[] SleepCandidates  ; everyone whose roll passed, when more than one did
 
 int ActiveThread = -1
 Actor ActiveCompanion
@@ -285,13 +290,17 @@ EndEvent
 
 ; --- After sleeping ------------------------------------------------------------
 
-; With several companions, each nearby one rolls in turn; the first to pass joins you.
+; Every nearby companion rolls. One passes: they join you. Several pass (all
+; of them at 100% always do): "Who joins you?" lists just those, by name.
 Event OnPlayerSleepStop(bool abInterrupted, ObjectReference akBed)
 	int mode = Setting(ID_SLEEP_MODE)
 	if abInterrupted || mode == 0
 		return
 	endif
 	UpdateFollowing()
+	SleepCompanion = None
+	SleepCandidates = None
+	int passed = 0
 	int i = 0
 	while Following && i < Following.Length
 		Actor who = Following[i]
@@ -300,17 +309,37 @@ Event OnPlayerSleepStop(bool abInterrupted, ObjectReference akBed)
 			float chance = SleepChance(who)
 			float roll = Utility.RandomFloat(0.0, 100.0)
 			Log("slept, " + NameOf(who) + " affinity " + AffinityOf(who) + " = " + chance + "% chance, rolled " + roll)
-			if roll < chance
-				SleepCompanion = who
-				StartTimer(SLEEP_DELAY, TIMER_SLEEP)
-				return
+			if roll < chance && passed < CHOICES
+				if !SleepCandidates
+					SleepCandidates = new Actor[1]
+					SleepCandidates[0] = who
+				else
+					SleepCandidates.Add(who)
+				endif
+				passed += 1
 			endif
 		endif
 		i += 1
 	endwhile
+	if passed == 1
+		SleepCompanion = SleepCandidates[0]
+		SleepCandidates = None
+	endif
+	if passed > 0
+		StartTimer(SLEEP_DELAY, TIMER_SLEEP)
+	endif
 EndEvent
 
 Function AfterSleep()
+	if SleepCandidates
+		Actor[] candidates = SleepCandidates
+		SleepCandidates = None
+		SleepCompanion = ChooseCompanion(candidates)
+		if !SleepCompanion
+			Log("after sleeping: nobody chosen")
+			return
+		endif
+	endif
 	Actor who = SleepCompanion
 	SleepCompanion = None
 	if !who || !Following || Following.Find(who) < 0
@@ -321,6 +350,51 @@ Function AfterSleep()
 		return
 	endif
 	StartScene(who, "sleep")
+EndFunction
+
+; "Who joins you?": one button per candidate, named by the chooser quest's
+; aliases (<Alias=ChoiceN> in the message, owner quest FourAffinity_Chooser);
+; a button shows while its FourAffinity_ChoiceN global is 1. The chooser is
+; its own quest because aliases added to a quest already running in a save
+; never appear; it's started for the message and stopped after.
+Actor Function ChooseCompanion(Actor[] akCandidates)
+	Quest chooser = Game.GetFormFromFile(ID_CHOOSER_QUEST, PLUGIN) as Quest
+	Message choose = Game.GetFormFromFile(ID_CHOOSE_MESSAGE, PLUGIN) as Message
+	if !chooser || !choose
+		return akCandidates[0]  ; an older 4Affinity.esp: the first one, as before
+	endif
+	if !chooser.IsRunning()
+		chooser.Start()
+	endif
+	int n = 0
+	while n < CHOICES
+		ReferenceAlias choice = chooser.GetAlias(n) as ReferenceAlias
+		GlobalVariable shown = Game.GetFormFromFile(ID_CHOICE_GLOBAL + n, PLUGIN) as GlobalVariable
+		if n < akCandidates.Length
+			if choice
+				choice.ForceRefTo(akCandidates[n])
+			endif
+			shown.SetValue(1.0)
+		else
+			if choice
+				choice.Clear()
+			endif
+			shown.SetValue(0.0)
+		endif
+		n += 1
+	endwhile
+	int answer = choose.Show()  ; the button's index in the message: 0..7 a name, 8 Nobody
+	n = 0
+	while n < CHOICES
+		(Game.GetFormFromFile(ID_CHOICE_GLOBAL + n, PLUGIN) as GlobalVariable).SetValue(0.0)
+		n += 1
+	endwhile
+	chooser.Stop()
+	if answer >= 0 && answer < akCandidates.Length
+		Log("after sleeping: chose " + NameOf(akCandidates[answer]))
+		return akCandidates[answer]
+	endif
+	return None
 EndFunction
 
 ; Affinity as a percentage of Infatuation (CA_T1_Infatuation, 1000 in vanilla),

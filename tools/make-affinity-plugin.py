@@ -13,6 +13,11 @@ with
   808 GLOB FourAffinity_Female           1 (default): female companions take part (MCM switch)
   809 GLOB FourAffinity_Male             1 (default): male companions take part (MCM switch)
   (807, FourAffinity_Who, was replaced by these two switches)
+  80A-811 GLOB FourAffinity_Choice1..8   1 while that row of the chooser shows a companion
+  812 MESG FourAffinity_Choose           "Who joins you?": <Alias=Choice1> .. <Alias=Choice8>, Nobody;
+                                         owner quest 813, each name button shown while its global is 1
+  813 QUST FourAffinity_Chooser          no script, not start-game-enabled: aliases Choice1..8
+                                         (optional), filled by the script for the chooser's names
 
 The script reads its forms with Game.GetFormFromFile, so the quest's script
 has no properties to fill. Record layouts follow xEdit's wbDefinitionsFO4.pas.
@@ -67,23 +72,47 @@ def quest(local, edid, name, script):
     return record('QUST', fid(local), body)
 
 
+def chooser_quest(local, edid, aliases):
+    """A quest with optional reference aliases the script fills (ForceRefTo) for a
+    message's <Alias=...> text, started and stopped around it."""
+    dnam = struct.pack('<HBBfB3x', 0x0000, 0, 0, 0.0, 0)  # not start-game-enabled
+    body = sub('EDID', zstr(edid)) + sub('DNAM', dnam) + sub('NEXT', b'') + sub('ANAM', struct.pack('<I', len(aliases)))
+    for i, name in enumerate(aliases):
+        body += (sub('ALST', struct.pack('<I', i)) + sub('ALID', zstr(name))
+                 + sub('FNAM', struct.pack('<I', 0x0002))   # Optional
+                 + sub('ALED', b''))
+    return record('QUST', fid(local), body)
+
+
+def condition_global_is_1(global_local):
+    """CTDA: GetGlobalValue(global) == 1.0 (function 74, run on subject)."""
+    return sub('CTDA', struct.pack('<B3xfH2xIIIIi', 0x00, 1.0, 74, fid(global_local), 0, 0, 0, -1))
+
+
 def glob(local, edid, value):
     body = sub('EDID', zstr(edid)) + sub('FNAM', b'f') + sub('FLTV', struct.pack('<f', value))
     return record('GLOB', fid(local), body)
 
 
-def message(local, edid, title, text, buttons):
+def message(local, edid, title, text, buttons, owner=None):
+    """buttons: text, or (text, [condition subrecords])."""
     body = sub('EDID', zstr(edid)) + sub('DESC', zstr(text))
     if title:
         body += sub('FULL', zstr(title))
-    body += (sub('INAM', struct.pack('<I', 0)) + sub('DNAM', struct.pack('<I', 1)))  # message box
+    body += sub('INAM', struct.pack('<I', 0))
+    if owner:
+        body += sub('QNAM', struct.pack('<I', fid(owner)))  # owner quest: its aliases fill <Alias=...>
+    body += sub('DNAM', struct.pack('<I', 1))  # message box
     for button in buttons:
-        body += sub('ITXT', zstr(button))
+        text_, conditions = (button, []) if isinstance(button, str) else button
+        body += sub('ITXT', zstr(text_)) + b''.join(conditions)
     return record('MESG', fid(local), body)
 
 
 def main(out):
-    quests = [quest(0x800, 'FourAffinity', '4Affinity', 'FourAffinityQuest')]
+    choices = ['Choice%d' % n for n in range(1, 9)]
+    quests = [quest(0x800, 'FourAffinity', '4Affinity', 'FourAffinityQuest'),
+              chooser_quest(0x813, 'FourAffinity_Chooser', choices)]
     globs = [
         glob(0x801, 'FourAffinity_ThresholdOffer', 1),
         glob(0x802, 'FourAffinity_RomanceMode', 2),
@@ -92,14 +121,18 @@ def main(out):
         glob(0x806, 'FourAffinity_SleepMode', 1),
         glob(0x808, 'FourAffinity_Female', 1),
         glob(0x809, 'FourAffinity_Male', 1),
-    ]
+    ] + [glob(0x80A + n, 'FourAffinity_Choice%d' % (n + 1), 0) for n in range(8)]
     messages = [message(0x805, 'FourAffinity_Offer', '',
                         'Your companion lingers close, the conversation still hanging in the air.\n\nSpend some time together?',
-                        ['Yes', 'Not now', 'Never with them'])]
+                        ['Yes', 'Not now', 'Never with them']),
+                message(0x812, 'FourAffinity_Choose', '',
+                        'You wake up. More than one of your companions wants to join you.\n\nWho joins you?',
+                        [('<Alias=Choice%d>' % (n + 1), [condition_global_is_1(0x80A + n)]) for n in range(8)] + ['Nobody'],
+                        owner=0x813)]
     groups = [('GLOB', globs), ('MESG', messages), ('QUST', quests)]
     count = sum(len(r) for _, r in groups) + len(groups)
     header = record('TES4', 0, b''.join([
-        sub('HEDR', struct.pack('<fII', 1.0, count, 0x80A)),
+        sub('HEDR', struct.pack('<fII', 1.0, count, 0x814)),
         sub('CNAM', zstr('4Stim')),
         sub('SNAM', zstr("4Stim's example mod for its Papyrus API: a companion's affinity talk or passed romance check leads to a 4Stim scene.")),
         sub('MAST', zstr('Fallout4.esm')),
