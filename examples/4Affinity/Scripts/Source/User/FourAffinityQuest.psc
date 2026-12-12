@@ -477,6 +477,11 @@ float Function AdmirationValue(CompanionActorScript ca)
 		endif
 		i += 1
 	endwhile
+	if !found
+		; No threshold data on this CompanionActorScript: a companion whose own copy
+		; of the script holds it (Darlene's VanessaActorScript). Vanilla Admiration.
+		return 500.0
+	endif
 	return best
 EndFunction
 
