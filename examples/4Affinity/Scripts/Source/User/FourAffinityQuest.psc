@@ -80,6 +80,20 @@ Struct CompanionRecord
 	{checks in a row that saw them in a scene}
 	float PendingSince = 0.0
 	{real time the offer started waiting}
+	bool CustomSynced = false
+	{snapshot taken from their own affinity system (see CustomAffinity)}
+EndStruct
+
+; A companion with their own affinity system instead of the vanilla one: their
+; affinity and romance read from globals (RegisterCustomAffinity).
+Struct CustomAffinity
+	ActorBase Who
+	GlobalVariable Affinity
+	{their affinity value}
+	float Full = 100.0
+	{the value that counts as 100% (the sleep chance, the offer)}
+	GlobalVariable Romance
+	{1 while you're in a romance with them}
 EndStruct
 
 ; A companion's personal quest started by an affinity talk.
@@ -106,6 +120,7 @@ int SCENE_TICKS = 60 const           ; a scene longer than this many checks isn'
 CompanionRecord[] Records
 Actor[] FemaleOverrides  ; listed as female though their base isn't (Ada, a robot)
 PersonalQuest[] PersonalQuests
+CustomAffinity[] CustomAffinities
 Actor[] Following        ; every follower on the affinity system with the player now
 Actor[] SkippedFollowers ; followers without it, logged once each
 Actor SleepCompanion
@@ -138,8 +153,10 @@ Function Setup()
 	ActiveCompanion = None
 	SleepCompanion = None
 	AddVanillaPersonalQuests()
+	AddKnownCustomAffinities()
 	AddVanillaCompanions()
 	RemoveDuplicateRecords()
+	SyncCustomRecords()
 	UpdateFollowing()
 	RegisterForMCM()
 	RefreshMCM()
@@ -251,7 +268,7 @@ Event OnTimer(int aiTimerID)
 				delay = next
 			endif
 			int row = RecordFor(who)
-			int affinity = who.GetValue(FollowersScript.GetScript().CA_Affinity) as int
+			int affinity = AffinityOf(who) as int
 			if Records[row].ShownAffinity != affinity
 				affinityChanged = true
 			endif
@@ -279,10 +296,10 @@ Event OnPlayerSleepStop(bool abInterrupted, ObjectReference akBed)
 	while Following && i < Following.Length
 		Actor who = Following[i]
 		CompanionActorScript ca = who as CompanionActorScript
-		if ca && !(mode == 2 && !ca.IsRomantic()) && IsAllowed(who) && CanStart(who)
-			float chance = SleepChance(ca)
+		if ca && !(mode == 2 && !IsRomanticOf(who)) && IsAllowed(who) && CanStart(who)
+			float chance = SleepChance(who)
 			float roll = Utility.RandomFloat(0.0, 100.0)
-			Log("slept, " + NameOf(who) + " affinity " + who.GetValue(FollowersScript.GetScript().CA_Affinity) + " = " + chance + "% chance, rolled " + roll)
+			Log("slept, " + NameOf(who) + " affinity " + AffinityOf(who) + " = " + chance + "% chance, rolled " + roll)
 			if roll < chance
 				SleepCompanion = who
 				StartTimer(SLEEP_DELAY, TIMER_SLEEP)
@@ -307,13 +324,14 @@ Function AfterSleep()
 EndFunction
 
 ; Affinity as a percentage of Infatuation (CA_T1_Infatuation, 1000 in vanilla),
-; 0 to 100: 250 affinity is 25, Infatuation or more is 100.
-float Function SleepChance(CompanionActorScript ca)
-	float full = InfatuationValue(ca)
+; 0 to 100: 250 affinity is 25, Infatuation or more is 100. For a companion on
+; their own system, their value against its Full (Ivy: 100).
+float Function SleepChance(Actor akWho)
+	float full = FullOf(akWho)
 	if full <= 0
 		return 0.0
 	endif
-	float chance = ca.GetValue(FollowersScript.GetScript().CA_Affinity) / full * 100.0
+	float chance = AffinityOf(akWho) / full * 100.0
 	if chance < 0
 		return 0.0
 	elseif chance > 100
@@ -354,8 +372,9 @@ float Function Check(Actor who)
 	rec.Quiet += 1
 	rec.DialogueTicks = 0
 
-	; Romance: RomanceSuccess() sets CA_IsRomantic to 1 once the charisma check passes.
-	bool romantic = ca.IsRomantic()
+	; Romance: RomanceSuccess() sets CA_IsRomantic to 1 once the charisma check passes
+	; (a companion on their own system: their romance global).
+	bool romantic = IsRomanticOf(who)
 	if romantic && !rec.Romantic
 		rec.Romantic = true
 		rec.SawTalk = false
@@ -381,16 +400,29 @@ float Function Check(Actor who)
 
 	; Thresholds: CA_HighestThreshold rises when a major threshold is reached, and
 	; CA_WantsToTalk goes back to 0 when its talk has played (FinishedScene...).
+	; Their own system (Ivy): offered once, when their affinity reaches its Full.
+	int custom = CustomIndex(who)
+	if custom >= 0
+		float full = CustomAffinities[custom].Full
+		if rec.Pending == PENDING_NONE && rec.OfferedTier < full && AffinityOf(who) >= full
+			rec.OfferedTier = full
+			if WantsQuestOffer(romantic)  ; the offer setting on, and Romanced only respected
+				rec.Pending = PENDING_THRESHOLD
+				Log(who + " affinity reached " + full + " on their own system")
+			endif
+		endif
+	endif
+
 	; A threshold talk queues CA_WantsToTalk (SawTalk). Companions that never queue
 	; one (some modded ones talk in their own dialogue) count once the new
 	; threshold has stood for two checks with no talk queued.
 	float highest = who.GetValue(followers.CA_HighestThreshold)
-	if highest > rec.OfferedTier && wantsToTalk == 0
+	if custom < 0 && highest > rec.OfferedTier && wantsToTalk == 0
 		rec.TierTicks += 1
 	else
 		rec.TierTicks = 0
 	endif
-	if rec.Pending == PENDING_NONE && highest > rec.OfferedTier && wantsToTalk == 0 && (rec.SawTalk || rec.TierTicks >= 2)
+	if custom < 0 && rec.Pending == PENDING_NONE && highest > rec.OfferedTier && wantsToTalk == 0 && (rec.SawTalk || rec.TierTicks >= 2)
 		rec.TierTicks = 0
 		rec.OfferedTier = highest
 		rec.SawTalk = false
@@ -1124,13 +1156,17 @@ EndFunction
 ; "Piper: affinity 250 (25%), romanced"
 string Function RowText(Actor akWho)
 	CompanionActorScript ca = akWho as CompanionActorScript
-	int affinity = akWho.GetValue(FollowersScript.GetScript().CA_Affinity) as int
+	int affinity = AffinityOf(akWho) as int
 	Records[RecordFor(akWho)].ShownAffinity = affinity
-	string text = NameOf(akWho) + ": affinity " + affinity + " (" + (SleepChance(ca) as int) + "%)"
+	string text = NameOf(akWho) + ": affinity " + affinity
+	if CustomIndex(akWho) >= 0
+		text += "/" + (FullOf(akWho) as int)
+	endif
+	text += " (" + (SleepChance(akWho) as int) + "%)"
 	if Following && Following.Find(akWho) >= 0
 		text += ", following"
 	endif
-	if ca.IsRomantic()
+	if IsRomanticOf(akWho)
 		text += ", romanced"
 	endif
 	if ca.IsDead()
@@ -1170,6 +1206,113 @@ string Function NameOf(Actor akWho)
 		return "your companion"
 	endif
 	return name
+EndFunction
+
+; --- Companions on their own affinity system ------------------------------------
+;
+; Some companion mods keep the vanilla CompanionActorScript only for the basics
+; and run affinity themselves. Companion Ivy (read from its scripts): the
+; vanilla script has no thresholds and MaxAffinity 0; her affinity is the
+; global _ivy_Affinity (CompanionIvyProfanity mirrors its chat count into it:
+; +1 a conversation, a sleep, a place she likes; messages at 5 ... 100
+; "obsessed", 120 "adores you"), her romance _ivy_Affinity_LoveRelationShipEstablished
+; (CompanionIvyScript.PlayerLovesIvy sets it, PlayerBreaksUpWithIvy clears it).
+
+Function AddKnownCustomAffinities()
+	string ivy = "CompanionIvy.esm"
+	if Game.IsPluginInstalled(ivy)
+		RegisterCustomAffinity(Game.GetFormFromFile(0x000803, ivy) as ActorBase, Game.GetFormFromFile(0x00E7C4, ivy) as GlobalVariable, 100.0, Game.GetFormFromFile(0x017C76, ivy) as GlobalVariable)
+	endif
+EndFunction
+
+; For other mods: a companion whose affinity and romance live in globals.
+;   (Game.GetFormFromFile(0x800, "4Affinity.esp") as FourAffinityQuest).RegisterCustomAffinity(myCompanion, myAffinityGlobal, 100.0, myRomanceGlobal)
+Function RegisterCustomAffinity(ActorBase akWho, GlobalVariable akAffinity, float afFull, GlobalVariable akRomance)
+	if !akWho || !akAffinity
+		return
+	endif
+	CustomAffinity entry = new CustomAffinity
+	entry.Who = akWho
+	entry.Affinity = akAffinity
+	entry.Full = afFull
+	entry.Romance = akRomance
+	int i = -1
+	if CustomAffinities
+		i = CustomAffinities.FindStruct("Who", akWho)
+	endif
+	if i >= 0
+		CustomAffinities[i] = entry
+	elseif !CustomAffinities
+		CustomAffinities = new CustomAffinity[1]
+		CustomAffinities[0] = entry
+	else
+		CustomAffinities.Add(entry)
+	endif
+EndFunction
+
+int Function CustomIndex(Actor akWho)
+	if !CustomAffinities || !akWho
+		return -1
+	endif
+	int i = CustomAffinities.FindStruct("Who", akWho.GetActorBase())
+	if i < 0
+		i = CustomAffinities.FindStruct("Who", akWho.GetLeveledActorBase())
+	endif
+	return i
+EndFunction
+
+; Records made before 4Affinity read a companion's own system took the dormant
+; vanilla values: take theirs once, so nothing already reached fires.
+Function SyncCustomRecords()
+	int i = 0
+	while Records && i < Records.Length
+		if !Records[i].CustomSynced
+			SnapshotCustom(Records[i])
+		endif
+		i += 1
+	endwhile
+EndFunction
+
+Function SnapshotCustom(CompanionRecord akRec)
+	int custom = CustomIndex(akRec.Who)
+	if custom < 0
+		return
+	endif
+	akRec.CustomSynced = true
+	akRec.Romantic = IsRomanticOf(akRec.Who)
+	akRec.OfferedTier = 0.0
+	if AffinityOf(akRec.Who) >= CustomAffinities[custom].Full
+		akRec.OfferedTier = CustomAffinities[custom].Full  ; reached before 4Affinity watched them
+	endif
+EndFunction
+
+float Function AffinityOf(Actor akWho)
+	int i = CustomIndex(akWho)
+	if i >= 0
+		return CustomAffinities[i].Affinity.GetValue()
+	endif
+	return akWho.GetValue(FollowersScript.GetScript().CA_Affinity)
+EndFunction
+
+float Function FullOf(Actor akWho)
+	int i = CustomIndex(akWho)
+	if i >= 0
+		return CustomAffinities[i].Full
+	endif
+	CompanionActorScript ca = akWho as CompanionActorScript
+	if ca
+		return InfatuationValue(ca)
+	endif
+	return 1000.0
+EndFunction
+
+bool Function IsRomanticOf(Actor akWho)
+	int i = CustomIndex(akWho)
+	if i >= 0
+		return CustomAffinities[i].Romance != None && CustomAffinities[i].Romance.GetValue() == 1
+	endif
+	CompanionActorScript ca = akWho as CompanionActorScript
+	return ca != None && ca.IsRomantic()
 EndFunction
 
 ; --- Personal quests -----------------------------------------------------------
@@ -1239,8 +1382,9 @@ int Function RecordFor(Actor akWho)
 		FollowersScript followers = FollowersScript.GetScript()
 		CompanionRecord rec = new CompanionRecord
 		rec.Who = akWho
-		rec.Romantic = ca.IsRomantic()
+		rec.Romantic = IsRomanticOf(akWho)
 		rec.OfferedTier = akWho.GetValue(followers.CA_HighestThreshold)
+		SnapshotCustom(rec)
 		rec.SawTalk = akWho.GetValue(followers.CA_WantsToTalk) > 0
 		Quest personal = PersonalQuestOf(akWho)
 		rec.QuestDone = personal != None && personal.IsCompleted()

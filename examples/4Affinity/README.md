@@ -102,6 +102,20 @@ The four vanilla ones were read from Fallout4.esm: each is started by the compan
 
 **How the Companions page lists companions.** MCM pages are fixed in `config.json`, so they can't add a row for a companion a mod adds. The page has 16 rows per list instead, each a text and a switch bound to script properties (`F3Text`, `F3Included`). MCM only reads and writes **Auto** properties, so the script fills them in: when the game loads, and when you open the page (MCM's `OnMCMMenuOpen` event, then `MCM.RefreshMenu`). When you flip a switch, `OnMCMSettingChange` tells the script, which applies it to that companion. The config needs `"minMcmVersion": 2` or higher for script properties. Names come from F4SE's `GetDisplayName`, so compiling needs F4SE's script sources on the import path.
 
+**Companions with their own affinity system.** Some companion mods attach the vanilla `CompanionActorScript` but run affinity themselves. Two kinds turned up in testing:
+
+- *A copy of the vanilla script* (I'm Darlene: `VanessaActorScript`). It sets the same `CA_*` actor values, so 4Affinity reads them as for any vanilla companion; only the threshold data lives in the copy, so Admiration falls back to vanilla's 500.
+- *Their own globals* (Companion Ivy). The vanilla script has no thresholds and `MaxAffinity` 0; her affinity is the global `_ivy_Affinity` (+1 per conversation, sleep or place she likes; her messages run to 100 "obsessed" and 120 "adores you") and her romance `_ivy_Affinity_LoveRelationShipEstablished`. 4Affinity registers her at start-up: her row shows "affinity N/100", 100 counts as 100% for the sleep chance, reaching 100 brings the offer, and her romance starting the scene works as for the vanilla companions.
+
+Another mod can register its companion the same way:
+
+```papyrus
+FourAffinityQuest affinity = Game.GetFormFromFile(0x800, "4Affinity.esp") as FourAffinityQuest
+if affinity
+	affinity.RegisterCustomAffinity(MyCompanionBase, MyAffinityGlobal, 100.0, MyRomanceGlobal)
+endif
+```
+
 **Adding a real dialogue option instead.** This mod doesn't touch vanilla dialogue, but a companion mod that has its own topics can offer the scene there: call the same builder code from the topic's end fragment. 4Stim waits for the conversation to close before it places the actors, so starting the scene from a fragment is safe.
 
 **Compiling.** The script imports the vanilla scripts (`CompanionActorScript`, `FollowersScript`, from the Creation Kit's `Scripts\Source\Base`) and 4Stim's API scripts (`Four*.psc`, from 4Stim's `Scripts\Source\User`). Put both folders on the compiler's import path.
