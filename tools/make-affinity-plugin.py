@@ -79,7 +79,10 @@ def chooser_quest(local, edid, aliases):
     body = sub('EDID', zstr(edid)) + sub('DNAM', dnam) + sub('NEXT', b'') + sub('ANAM', struct.pack('<I', len(aliases)))
     for i, name in enumerate(aliases):
         body += (sub('ALST', struct.pack('<I', i)) + sub('ALID', zstr(name))
-                 + sub('FNAM', struct.pack('<I', 0x0002))   # Optional
+                 # Optional | Stores Text (needed for its name in <Alias=...>; without it the
+                 # buttons came out blank in game) | Allow Reserved (companions sit in
+                 # Followers' reserving aliases)
+                 + sub('FNAM', struct.pack('<I', 0x0002 | 0x0100 | 0x0200))
                  + sub('ALED', b''))
     return record('QUST', fid(local), body)
 

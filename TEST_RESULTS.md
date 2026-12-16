@@ -179,3 +179,5 @@ need their logs with the current build).
 - Fail: no threshold offers for Mollie or Nora. Likely cause: the check needed CA_WantsToTalk to be seen (the vanilla talk queue), which modded companions may not use. Fixed: a new threshold that stands for two checks with no talk queued counts too.
 - Not logged: Cait's Benign Intervention completion (COMCaitQuest completes at stage 255). The romance was detected in the same check and took the pending slot; the completion is now logged regardless.
 - The Papyrus VM was overloaded at 10:35 PM (suspended stacks over the warning threshold, 146 of them Dixie:DixieBaseGameComments), which also delays any script's timers, 4Affinity's included.
+
+- 4Affinity "Who joins you?" (2026-12-16): the box came up after sleeping with four companions passing (Cait, Mollie, Nora, Molly at 100%/28%), but with one blank name button and Nobody. Cause: the chooser's aliases lacked Stores Text (0x100), which an alias needs for its name in <Alias=...>; four identical empty buttons showed as one. Fixed in the plugin (Optional | Stores Text | Allow Reserved); retest.
