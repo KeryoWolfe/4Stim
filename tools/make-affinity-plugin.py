@@ -13,11 +13,12 @@ with
   808 GLOB FourAffinity_Female           1 (default): female companions take part (MCM switch)
   809 GLOB FourAffinity_Male             1 (default): male companions take part (MCM switch)
   (807, FourAffinity_Who, was replaced by these two switches)
-  80A-811 GLOB FourAffinity_Choice1..8   1 while that row of the chooser shows a companion
-  812 MESG FourAffinity_Choose           "Who joins you?": <Alias=Choice1> .. <Alias=Choice8>, Nobody;
-                                         owner quest 813, each name button shown while its global is 1
+  80A-811 GLOB FourAffinity_Choice1..8   1 while that row of the chooser shows a companion, 2 picked
+  812 MESG FourAffinity_Choose           "Who joins you?": [  ] / [X] <Alias=ChoiceN> per companion, Start, Nobody;
+                                         owner quest 813, a name's buttons shown by its global (1 / 2)
   813 QUST FourAffinity_Chooser          no script, not start-game-enabled: aliases Choice1..8
                                          (optional), filled by the script for the chooser's names
+  814 GLOB FourAffinity_Picked           how many the chooser has picked (Start shows above 0)
 
 The script reads its forms with Game.GetFormFromFile, so the quest's script
 has no properties to fill. Record layouts follow xEdit's wbDefinitionsFO4.pas.
@@ -87,9 +88,10 @@ def chooser_quest(local, edid, aliases):
     return record('QUST', fid(local), body)
 
 
-def condition_global_is_1(global_local):
-    """CTDA: GetGlobalValue(global) == 1.0 (function 74, run on subject)."""
-    return sub('CTDA', struct.pack('<B3xfH2xIIIIi', 0x00, 1.0, 74, fid(global_local), 0, 0, 0, -1))
+def condition_global(global_local, value, op=0):
+    """CTDA: GetGlobalValue(global) <op> value (function 74, run on subject). op is the
+    comparison in the type byte's top three bits: 0 ==, 1 !=, 2 >, 3 >=, 4 <, 5 <=."""
+    return sub('CTDA', struct.pack('<B3xfH2xIIIIi', op << 5, float(value), 74, fid(global_local), 0, 0, 0, -1))
 
 
 def glob(local, edid, value):
@@ -124,18 +126,27 @@ def main(out):
         glob(0x806, 'FourAffinity_SleepMode', 1),
         glob(0x808, 'FourAffinity_Female', 1),
         glob(0x809, 'FourAffinity_Male', 1),
-    ] + [glob(0x80A + n, 'FourAffinity_Choice%d' % (n + 1), 0) for n in range(8)]
+    ] + [glob(0x80A + n, 'FourAffinity_Choice%d' % (n + 1), 0) for n in range(8)] + [
+        glob(0x814, 'FourAffinity_Picked', 0),
+    ]
     messages = [message(0x805, 'FourAffinity_Offer', '',
                         'Your companion lingers close, the conversation still hanging in the air.\n\nSpend some time together?',
                         ['Yes', 'Not now', 'Never with them']),
+                # Pick one or more: a name toggles its [X] and the box comes back; Start
+                # shows once someone is picked. Slot n's buttons are 2n (not picked,
+                # its global 1) and 2n+1 (picked, 2); Start 16, Nobody 17.
                 message(0x812, 'FourAffinity_Choose', '',
-                        'You wake up. More than one of your companions wants to join you.\n\nWho joins you?',
-                        [('<Alias=Choice%d>' % (n + 1), [condition_global_is_1(0x80A + n)]) for n in range(8)] + ['Nobody'],
+                        'You wake up. More than one of your companions wants to join you.\n\n'
+                        'Who joins you? Pick one or more, then Start.',
+                        [b for n in range(8) for b in (
+                            ('[  ] <Alias=Choice%d>' % (n + 1), [condition_global(0x80A + n, 1)]),
+                            ('[X] <Alias=Choice%d>' % (n + 1), [condition_global(0x80A + n, 2)]))]
+                        + [('Start', [condition_global(0x814, 0, op=1)]), 'Nobody'],
                         owner=0x813)]
     groups = [('GLOB', globs), ('MESG', messages), ('QUST', quests)]
     count = sum(len(r) for _, r in groups) + len(groups)
     header = record('TES4', 0, b''.join([
-        sub('HEDR', struct.pack('<fII', 1.0, count, 0x814)),
+        sub('HEDR', struct.pack('<fII', 1.0, count, 0x815)),
         sub('CNAM', zstr('4Stim')),
         sub('SNAM', zstr("4Stim's example mod for its Papyrus API: a companion's affinity talk or passed romance check leads to a 4Stim scene.")),
         sub('MAST', zstr('Fallout4.esm')),

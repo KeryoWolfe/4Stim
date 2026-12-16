@@ -52,10 +52,13 @@ int ID_OFFER_MESSAGE = 0x805 const    ; "Yes" / "Not now"
 int ID_SLEEP_MODE = 0x806 const       ; after sleeping: 0 off, 1 any companion, 2 romanced only
 int ID_FEMALE = 0x808 const           ; 1: female companions take part (MCM switch)
 int ID_MALE = 0x809 const             ; 1: male companions take part (MCM switch)
-int ID_CHOICE_GLOBAL = 0x80A const    ; 80A..811: 1 while that chooser row shows a companion
-int ID_CHOOSE_MESSAGE = 0x812 const   ; "Who joins you?": <Alias=Choice1..8>, Nobody
+int ID_CHOICE_GLOBAL = 0x80A const    ; 80A..811: 1 while that chooser row shows a companion, 2 picked
+int ID_CHOOSE_MESSAGE = 0x812 const   ; "Who joins you?": [  ] / [X] <Alias=Choice1..8>, Start, Nobody
+int ID_PICKED_GLOBAL = 0x814 const    ; how many are picked in the chooser (Start shows above 0)
 int ID_CHOOSER_QUEST = 0x813 const    ; its aliases Choice1..8 give the names
 int CHOICES = 8 const
+int BUTTON_START = 16 const  ; the chooser's buttons: 2n / 2n+1 companion n (not picked / picked), then these
+int BUTTON_NOBODY = 17 const
 int SLOTS = 16 const                  ; rows per list on the MCM's Companions page
 
 ; --- State -------------------------------------------------------------------
@@ -131,8 +134,10 @@ Actor SleepCompanion
 Actor[] SleepCandidates  ; everyone whose roll passed, when more than one did
 
 int ActiveThread = -1
-Actor ActiveCompanion
-int CompanionClimaxes = 0
+Actor ActiveCompanion       ; the first companion in this mod's running scene
+Actor[] ActiveCompanions    ; all of them (more than one after a group pick)
+int[] ActiveClimaxes        ; each one's climaxes, by ActiveCompanions' index
+int CompanionClimaxes = 0   ; climaxes of any of them
 
 ; --- Start-up ----------------------------------------------------------------
 
@@ -156,6 +161,8 @@ Function Setup()
 	FourModEvents.RegisterForModEvent(self, "4stim_thread_end", "OnThreadEnd")
 	ActiveThread = -1
 	ActiveCompanion = None
+	ActiveCompanions = None
+	ActiveClimaxes = None
 	SleepCompanion = None
 	AddVanillaPersonalQuests()
 	AddKnownCustomAffinities()
@@ -331,70 +338,177 @@ Event OnPlayerSleepStop(bool abInterrupted, ObjectReference akBed)
 EndEvent
 
 Function AfterSleep()
+	Actor[] chosen
 	if SleepCandidates
 		Actor[] candidates = SleepCandidates
 		SleepCandidates = None
-		SleepCompanion = ChooseCompanion(candidates)
-		if !SleepCompanion
+		chosen = ChooseCompanions(candidates)
+		if !chosen
 			Log("after sleeping: nobody chosen")
 			return
 		endif
+	elseif SleepCompanion
+		chosen = new Actor[1]
+		chosen[0] = SleepCompanion
 	endif
-	Actor who = SleepCompanion
 	SleepCompanion = None
-	if !who || !Following || Following.Find(who) < 0
+	if !chosen
 		return
 	endif
-	if InDialogue(who) || !CanStart(who)
-		Log("after sleeping: " + who + " can't start now (combat, too far, unloaded or in a scene)")
-		return
-	endif
-	StartScene(who, "sleep")
+	int i = 0
+	while i < chosen.Length
+		Actor who = chosen[i]
+		if !who || !Following || Following.Find(who) < 0
+			return
+		endif
+		if InDialogue(who) || !CanStart(who)
+			Log("after sleeping: " + who + " can't start now (combat, too far, unloaded or in a scene)")
+			return
+		endif
+		i += 1
+	endwhile
+	StartSceneWith(chosen, "sleep")
 EndFunction
 
-; "Who joins you?": one button per candidate, named by the chooser quest's
-; aliases (<Alias=ChoiceN> in the message, owner quest FourAffinity_Chooser);
-; a button shows while its FourAffinity_ChoiceN global is 1. The chooser is
-; its own quest because aliases added to a quest already running in a save
-; never appear; it's started for the message and stopped after.
-Actor Function ChooseCompanion(Actor[] akCandidates)
+; "Who joins you?": two buttons per candidate, named by the chooser quest's
+; aliases (<Alias=ChoiceN> in the message, owner quest FourAffinity_Chooser):
+; "[  ] Name" while its FourAffinity_ChoiceN global is 1, "[X] Name" while
+; it's 2. A message box takes one answer, so picking several is a loop: a
+; name flips its mark and the box comes back; Start (shown once someone is
+; picked) ends it with those picked, Nobody with none. Show returns the
+; button's place in the message, hidden buttons counted: 2n / 2n+1 are
+; companion n, then Start, then Nobody. The chooser is its own quest because
+; aliases added to a quest already running in a save never appear; it's
+; started for the message and stopped after.
+Actor[] Function ChooseCompanions(Actor[] akCandidates)
 	Quest chooser = Game.GetFormFromFile(ID_CHOOSER_QUEST, PLUGIN) as Quest
 	Message choose = Game.GetFormFromFile(ID_CHOOSE_MESSAGE, PLUGIN) as Message
-	if !chooser || !choose
-		return akCandidates[0]  ; an older 4Affinity.esp: the first one, as before
+	GlobalVariable picked = Game.GetFormFromFile(ID_PICKED_GLOBAL, PLUGIN) as GlobalVariable
+	if !chooser || !choose || !picked
+		Actor[] first = new Actor[1]  ; an older 4Affinity.esp: the first one, as before
+		first[0] = akCandidates[0]
+		return first
 	endif
 	if !chooser.IsRunning()
 		chooser.Start()
 	endif
+	int count = akCandidates.Length
+	if count > CHOICES
+		count = CHOICES
+	endif
 	int n = 0
 	while n < CHOICES
 		ReferenceAlias choice = chooser.GetAlias(n) as ReferenceAlias
-		GlobalVariable shown = Game.GetFormFromFile(ID_CHOICE_GLOBAL + n, PLUGIN) as GlobalVariable
-		if n < akCandidates.Length
-			if choice
+		if choice
+			if n < count
 				choice.ForceRefTo(akCandidates[n])
-			endif
-			shown.SetValue(1.0)
-		else
-			if choice
+			else
 				choice.Clear()
 			endif
-			shown.SetValue(0.0)
 		endif
 		n += 1
 	endwhile
-	int answer = choose.Show()  ; the button's index in the message: 0..7 a name, 8 Nobody
+	bool[] isPicked = new bool[8]  ; CHOICES
+	int pickedCount = 0
+	Actor[] result
+	bool done = false
+	int shows = 0
+	while !done && shows < 50  ; 50: a guard, not a limit anyone reaches
+		n = 0
+		while n < CHOICES
+			float value = 0.0
+			if n < count
+				value = 1.0
+				if isPicked[n]
+					value = 2.0
+				endif
+			endif
+			(Game.GetFormFromFile(ID_CHOICE_GLOBAL + n, PLUGIN) as GlobalVariable).SetValue(value)
+			n += 1
+		endwhile
+		picked.SetValue(pickedCount as float)
+		int answer = choose.Show()
+		shows += 1
+		if answer >= 0 && answer < BUTTON_START
+			int slot = answer / 2
+			if slot < count
+				isPicked[slot] = !isPicked[slot]
+				if isPicked[slot]
+					pickedCount += 1
+				else
+					pickedCount -= 1
+				endif
+			endif
+		elseif answer == BUTTON_START && pickedCount > 0
+			result = PickedOf(akCandidates, isPicked, count)
+			if result.Length > 1 && FourLibrary.GetRandomScene(WithPlayer(result)) == ""
+				; 4Stim has no scene for that many: say so and let them change the picks
+				Debug.Notification("4Stim has no scene for " + (result.Length + 1) + " people. Pick fewer.")
+				Log("after sleeping: no scene for " + (result.Length + 1) + " actors, asking again")
+				result = None
+			else
+				done = true
+			endif
+		else
+			result = None  ; Nobody (or the box closed)
+			done = true
+		endif
+	endwhile
 	n = 0
 	while n < CHOICES
 		(Game.GetFormFromFile(ID_CHOICE_GLOBAL + n, PLUGIN) as GlobalVariable).SetValue(0.0)
 		n += 1
 	endwhile
+	picked.SetValue(0.0)
 	chooser.Stop()
-	if answer >= 0 && answer < akCandidates.Length
-		Log("after sleeping: chose " + NameOf(akCandidates[answer]))
-		return akCandidates[answer]
+	if result
+		Log("after sleeping: chose " + NamesOf(result))
 	endif
-	return None
+	return result
+EndFunction
+
+; "Cait, Nora": their names, for the log.
+string Function NamesOf(Actor[] akActors)
+	string names = ""
+	int n = 0
+	while akActors && n < akActors.Length
+		if n > 0
+			names += ", "
+		endif
+		names += NameOf(akActors[n])
+		n += 1
+	endwhile
+	return names
+EndFunction
+
+; The candidates whose box is ticked, in the box's order.
+Actor[] Function PickedOf(Actor[] akCandidates, bool[] abPicked, int aiCount)
+	Actor[] out
+	int n = 0
+	while n < aiCount
+		if abPicked[n]
+			if !out
+				out = new Actor[1]
+				out[0] = akCandidates[n]
+			else
+				out.Add(akCandidates[n])
+			endif
+		endif
+		n += 1
+	endwhile
+	return out
+EndFunction
+
+; The player, then akCompanions: a scene's cast.
+Actor[] Function WithPlayer(Actor[] akCompanions)
+	Actor[] actors = new Actor[1]
+	actors[0] = Game.GetPlayer()
+	int i = 0
+	while i < akCompanions.Length
+		actors.Add(akCompanions[i])
+		i += 1
+	endwhile
+	return actors
 EndFunction
 
 ; Affinity as a percentage of Infatuation (CA_T1_Infatuation, 1000 in vanilla),
@@ -648,26 +762,38 @@ EndFunction
 ; The API call this example is about. asKind goes in the thread's metadata, so
 ; the end event can tell this mod's scenes from others.
 int Function StartScene(Actor akWho, string asKind)
-	Actor[] actors = new Actor[2]
-	actors[0] = Game.GetPlayer()
-	actors[1] = akWho
+	Actor[] companions = new Actor[1]
+	companions[0] = akWho
+	return StartSceneWith(companions, asKind)
+EndFunction
+
+; The same with any number of companions: the player and all of them in one
+; scene (a threesome or more). 4Stim picks a scene that fits the cast; the
+; builder takes any number of actors.
+int Function StartSceneWith(Actor[] akCompanions, string asKind)
+	Actor[] actors = WithPlayer(akCompanions)
 	int builder = FourThreadBuilder.Create(actors)
 	if builder < 0
 		Debug.Notification("4Stim can't start a scene with your companion.")
-		Log(akWho + " not eligible (4Stim.log says why)")
+		Log(NamesOf(akCompanions) + " not eligible (4Stim.log says why)")
 		return -1
 	endif
 	FourThreadBuilder.SetMetadataCSV(builder, "4affinity," + asKind)
 	int thread = FourThreadBuilder.Start(builder)
 	if thread < 0
 		Debug.Notification("4Stim couldn't start the scene.")
-		Log("Start failed for " + akWho)
+		Log("Start failed for " + NamesOf(akCompanions))
 		return -1
 	endif
 	ActiveThread = thread
-	ActiveCompanion = akWho
+	ActiveCompanion = akCompanions[0]
+	ActiveCompanions = akCompanions
+	ActiveClimaxes = new int[1]
+	while ActiveClimaxes.Length < akCompanions.Length
+		ActiveClimaxes.Add(0)
+	endwhile
 	CompanionClimaxes = 0
-	Log("thread " + thread + " starting with " + akWho + " (" + asKind + ")")
+	Log("thread " + thread + " starting with " + NamesOf(akCompanions) + " (" + asKind + ")")
 	return thread
 EndFunction
 
@@ -681,7 +807,12 @@ Function OnThreadStart(string asEventName, string asStrArg, float afNumArg, Form
 EndFunction
 
 Function OnActorOrgasm(string asEventName, string asSceneID, float afThreadID, Form akSender)
-	if (afThreadID as int) == ActiveThread && akSender == ActiveCompanion
+	if (afThreadID as int) != ActiveThread || !ActiveCompanions
+		return
+	endif
+	int i = ActiveCompanions.Find(akSender as Actor)
+	if i >= 0
+		ActiveClimaxes[i] = ActiveClimaxes[i] + 1
 		CompanionClimaxes += 1
 	endif
 EndFunction
@@ -692,18 +823,26 @@ Function OnThreadEnd(string asEventName, string asJson, float afThreadID, Form a
 		return  ; not this mod's scene
 	endif
 	Actor[] actors = FourJSON.GetActors(asJson)
-	Actor who = ActiveCompanion
-	if !who && actors.Length > 1
-		who = actors[1]
+	Actor[] companions = ActiveCompanions
+	if !companions && actors.Length > 1
+		companions = new Actor[1]  ; after a load: the actor after the player
+		companions[0] = actors[1]
 	endif
-	Log("thread " + (afThreadID as int) + " ended, " + who + " climaxed " + CompanionClimaxes + " times")
+	Log("thread " + (afThreadID as int) + " ended, " + NamesOf(companions) + " climaxed " + CompanionClimaxes + " times")
+	; Each companion who climaxed gets the MCM's affinity reward.
 	float reward = Setting(ID_AFFINITY_REWARD) as float
-	CompanionActorScript ca = who as CompanionActorScript
-	if ca && reward > 0 && CompanionClimaxes > 0
-		ca.ModAffinity(reward)
-	endif
+	int i = 0
+	while reward > 0 && companions && i < companions.Length
+		CompanionActorScript ca = companions[i] as CompanionActorScript
+		if ca && ActiveClimaxes && i < ActiveClimaxes.Length && ActiveClimaxes[i] > 0
+			ca.ModAffinity(reward)
+		endif
+		i += 1
+	endwhile
 	ActiveThread = -1
 	ActiveCompanion = None
+	ActiveCompanions = None
+	ActiveClimaxes = None
 	CompanionClimaxes = 0
 EndFunction
 
