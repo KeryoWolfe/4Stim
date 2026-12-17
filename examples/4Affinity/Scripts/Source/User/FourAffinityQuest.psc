@@ -53,7 +53,7 @@ int ID_SLEEP_MODE = 0x806 const       ; after sleeping: 0 off, 1 any companion, 
 int ID_FEMALE = 0x808 const           ; 1: female companions take part (MCM switch)
 int ID_MALE = 0x809 const             ; 1: male companions take part (MCM switch)
 int ID_CHOICE_GLOBAL = 0x80A const    ; 80A..811: 1 while that chooser row shows a companion, 2 picked
-int ID_CHOOSE_MESSAGE = 0x812 const   ; "Who joins you?": [  ] / [X] <Alias=Choice1..8>, Start, Nobody
+int ID_CHOOSE_MESSAGE = 0x815 const   ; 815..81B "Who joins you?" for 2..8: names numbered, [  ] / [X] 1..8, Start, Nobody
 int ID_PICKED_GLOBAL = 0x814 const    ; how many are picked in the chooser (Start shows above 0)
 int ID_CHOOSER_QUEST = 0x813 const    ; its aliases Choice1..8 give the names
 int CHOICES = 8 const
@@ -386,11 +386,13 @@ Function AfterSleep()
 	StartSceneWith(chosen, "sleep")
 EndFunction
 
-; "Who joins you?": two buttons per candidate, named by the chooser quest's
-; aliases (<Alias=ChoiceN> in the message, owner quest FourAffinity_Chooser):
-; "[  ] Name" while its FourAffinity_ChoiceN global is 1, "[X] Name" while
-; it's 2. A message box takes one answer, so picking several is a loop: a
-; name flips its mark and the box comes back; Start (shown once someone is
+; "Who joins you?": the candidates' names, numbered, in the message's text
+; (<Alias=ChoiceN>, filled from the chooser quest's aliases: owner quest
+; FourAffinity_Chooser), and two buttons per number: "[  ] 1" while its
+; FourAffinity_ChoiceN global is 1, "[X] 1" while it's 2. Buttons don't take
+; <Alias=...> in Fallout 4 (in game they came out blank), hence the numbers.
+; A message box takes one answer, so picking several is a loop: a number
+; flips its mark and the box comes back; Start (shown once someone is
 ; picked) ends it with those picked, Nobody with none. Show returns the
 ; button's place in the message, hidden buttons counted: 2n / 2n+1 are
 ; companion n, then Start, then Nobody. The chooser is its own quest because
@@ -398,7 +400,14 @@ EndFunction
 ; started for the message and stopped after.
 Actor[] Function ChooseCompanions(Actor[] akCandidates)
 	Quest chooser = Game.GetFormFromFile(ID_CHOOSER_QUEST, PLUGIN) as Quest
-	Message choose = Game.GetFormFromFile(ID_CHOOSE_MESSAGE, PLUGIN) as Message
+	int count = akCandidates.Length
+	if count > CHOICES
+		count = CHOICES
+	endif
+	; One message per count: buttons don't take <Alias=...> (only the text
+	; does, and an empty alias shows "[...]"), so the text lists exactly
+	; count names, numbered, and the buttons go by number.
+	Message choose = Game.GetFormFromFile(ID_CHOOSE_MESSAGE + count - 2, PLUGIN) as Message
 	GlobalVariable picked = Game.GetFormFromFile(ID_PICKED_GLOBAL, PLUGIN) as GlobalVariable
 	if !chooser || !choose || !picked
 		Actor[] first = new Actor[1]  ; an older 4Affinity.esp: the first one, as before
@@ -407,10 +416,6 @@ Actor[] Function ChooseCompanions(Actor[] akCandidates)
 	endif
 	if !chooser.IsRunning()
 		chooser.Start()
-	endif
-	int count = akCandidates.Length
-	if count > CHOICES
-		count = CHOICES
 	endif
 	int n = 0
 	while n < CHOICES

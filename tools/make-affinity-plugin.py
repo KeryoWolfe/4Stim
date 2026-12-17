@@ -14,11 +14,12 @@ with
   809 GLOB FourAffinity_Male             1 (default): male companions take part (MCM switch)
   (807, FourAffinity_Who, was replaced by these two switches)
   80A-811 GLOB FourAffinity_Choice1..8   1 while that row of the chooser shows a companion, 2 picked
-  812 MESG FourAffinity_Choose           "Who joins you?": [  ] / [X] <Alias=ChoiceN> per companion, Start, Nobody;
-                                         owner quest 813, a name's buttons shown by its global (1 / 2)
+  (812, FourAffinity_Choose, was replaced by 815-81B: buttons don't take <Alias=...>)
   813 QUST FourAffinity_Chooser          no script, not start-game-enabled: aliases Choice1..8
                                          (optional), filled by the script for the chooser's names
   814 GLOB FourAffinity_Picked           how many the chooser has picked (Start shows above 0)
+  815-81B MESG FourAffinity_Choose2..8   "Who joins you?" for 2..8 companions: their names numbered in
+                                         the text, buttons [  ] / [X] 1..8 (by global 1 / 2), Start, Nobody
 
 The script reads its forms with Game.GetFormFromFile, so the quest's script
 has no properties to fill. Record layouts follow xEdit's wbDefinitionsFO4.pas.
@@ -94,6 +95,27 @@ def condition_global(global_local, value, op=0):
     return sub('CTDA', struct.pack('<B3xfH2xIIIIi', op << 5, float(value), 74, fid(global_local), 0, 0, 0, -1))
 
 
+def chooser_message(count):
+    """"Who joins you?" for count companions (FourAffinity_Choose2..8, 815..81B).
+
+    In game (12-17) <Alias=...> is filled in a message's text but not in its
+    buttons, and an empty alias shows as "[...]": so each count has its own
+    message, its text listing exactly that many names, numbered, and the
+    buttons go by number. Pick one or more: a number toggles its [X] and the
+    box comes back; Start shows once someone is picked. Slot n's buttons are
+    2n (not picked, its global 1) and 2n+1 (picked, 2); Start 16, Nobody 17,
+    the same in every count (hidden buttons keep their place)."""
+    names = '\n'.join('%d. <Alias=Choice%d>' % (n, n) for n in range(1, count + 1))
+    return message(0x815 + count - 2, 'FourAffinity_Choose%d' % count, '',
+                   'You wake up. More than one of your companions wants to join you.\n\n'
+                   + names + '\n\nWho joins you? Pick one or more, then Start.',
+                   [b for n in range(8) for b in (
+                       ('[  ] %d' % (n + 1), [condition_global(0x80A + n, 1)]),
+                       ('[X] %d' % (n + 1), [condition_global(0x80A + n, 2)]))]
+                   + [('Start', [condition_global(0x814, 0, op=1)]), 'Nobody'],
+                   owner=0x813)
+
+
 def glob(local, edid, value):
     body = sub('EDID', zstr(edid)) + sub('FNAM', b'f') + sub('FLTV', struct.pack('<f', value))
     return record('GLOB', fid(local), body)
@@ -131,26 +153,12 @@ def main(out):
     ]
     messages = [message(0x805, 'FourAffinity_Offer', '',
                         'Your companion lingers close, the conversation still hanging in the air.\n\nSpend some time together?',
-                        ['Yes', 'Not now', 'Never with them']),
-                # Pick one or more: a name toggles its [X] and the box comes back; Start
-                # shows once someone is picked. Slot n's buttons are 2n (not picked,
-                # its global 1) and 2n+1 (picked, 2); Start 16, Nobody 17.
-                message(0x812, 'FourAffinity_Choose', '',
-                        'You wake up. More than one of your companions wants to join you.\n\n'
-                        'Who joins you? Pick one or more, then Start.\n\n'
-                        # The names again in the text, in the buttons' order: in game the buttons'
-                        # <Alias=...> came out blank (12-16) even with Stores Text; if the text
-                        # shows them, buttons don't take text replacement.
-                        + '\n'.join('<Alias=Choice%d>' % n for n in range(1, 9)),
-                        [b for n in range(8) for b in (
-                            ('[  ] <Alias=Choice%d>' % (n + 1), [condition_global(0x80A + n, 1)]),
-                            ('[X] <Alias=Choice%d>' % (n + 1), [condition_global(0x80A + n, 2)]))]
-                        + [('Start', [condition_global(0x814, 0, op=1)]), 'Nobody'],
-                        owner=0x813)]
+                        ['Yes', 'Not now', 'Never with them'])
+                ] + [chooser_message(n) for n in range(2, 9)]
     groups = [('GLOB', globs), ('MESG', messages), ('QUST', quests)]
     count = sum(len(r) for _, r in groups) + len(groups)
     header = record('TES4', 0, b''.join([
-        sub('HEDR', struct.pack('<fII', 1.0, count, 0x815)),
+        sub('HEDR', struct.pack('<fII', 1.0, count, 0x81C)),
         sub('CNAM', zstr('4Stim')),
         sub('SNAM', zstr("4Stim's example mod for its Papyrus API: a companion's affinity talk or passed romance check leads to a 4Stim scene.")),
         sub('MAST', zstr('Fallout4.esm')),
