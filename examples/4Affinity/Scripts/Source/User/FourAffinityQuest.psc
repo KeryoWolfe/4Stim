@@ -33,6 +33,8 @@ Scriptname FourAffinityQuest extends Quest
 ;
 ; What it shows of the API:
 ;   FourThreadBuilder  Create, SetMetadataCSV, Start (StartScene)
+;   FourStim           HasScenePickerWith, OpenScenePickerWith (AfterSleep)
+;   FourThread         HasMetadata, GetActors (OnThreadStart)
 ;   FourActor          GetThreadID (CanStart)
 ;   FourModEvents      RegisterForModEvent: 4stim_thread_start,
 ;                      4stim_actor_orgasm, 4stim_thread_end (Setup)
@@ -340,7 +342,18 @@ EndEvent
 
 Function AfterSleep()
 	Actor[] chosen
-	if SleepCandidates
+	if SleepCandidates && FourStim.HasScenePickerWith()
+		; 4Stim's own picker, with just them listed: tick any of them, then
+		; its furniture, position and scene steps. The "4affinity" metadata
+		; tells this mod the scene is its own when it starts (OnThreadStart).
+		Actor[] candidates = SleepCandidates
+		SleepCandidates = None
+		SleepCompanion = None
+		Log("after sleeping: 4Stim's picker with " + NamesOf(candidates))
+		FourStim.OpenScenePickerWith(candidates, None, "4affinity,sleep")
+		return
+	elseif SleepCandidates
+		; An older 4Stim: this mod's own "Who joins you?" box.
 		Actor[] candidates = SleepCandidates
 		SleepCandidates = None
 		chosen = ChooseCompanions(candidates)
@@ -847,6 +860,37 @@ EndFunction
 
 Function OnThreadStart(string asEventName, string asStrArg, float afNumArg, Form akSender)
 	int thread = afNumArg as int
+	if thread != ActiveThread && FourThread.HasMetadata(thread, "4affinity")
+		; Started from 4Stim's picker (OpenScenePickerWith): this mod didn't
+		; get its thread ID back, so it takes it, and its companions, here.
+		Actor player = Game.GetPlayer()
+		Actor[] actors = FourThread.GetActors(thread)
+		Actor[] companions
+		int i = 0
+		while actors && i < actors.Length
+			if actors[i] && actors[i] != player
+				if !companions
+					companions = new Actor[1]
+					companions[0] = actors[i]
+				else
+					companions.Add(actors[i])
+				endif
+			endif
+			i += 1
+		endwhile
+		ActiveThread = thread
+		ActiveCompanions = companions
+		ActiveCompanion = None
+		if companions
+			ActiveCompanion = companions[0]
+		endif
+		ActiveClimaxes = new int[1]
+		while companions && ActiveClimaxes.Length < companions.Length
+			ActiveClimaxes.Add(0)
+		endwhile
+		CompanionClimaxes = 0
+		Log("thread " + thread + " started from 4Stim's picker with " + NamesOf(companions))
+	endif
 	if thread == ActiveThread
 		Log("thread " + thread + " started, scene " + FourThread.GetScene(thread))
 	endif

@@ -1206,6 +1206,8 @@ namespace Core
 	void OpenSceneNavigation(std::monostate);
 	void OpenScenePicker(std::monostate, std::int32_t a_targetID);
 	void OpenNPCScenePicker(std::monostate, std::int32_t a_targetID);
+	void OpenScenePickerWith(std::monostate, std::vector<RE::Actor*> a_candidates, std::vector<RE::Actor*> a_picked, std::string a_metadataCSV);
+	bool HasScenePickerWith(std::monostate);
 	std::int32_t GetSelectedActorID(std::monostate);
 	std::int32_t GetPlayerSceneActorID(std::monostate, std::int32_t a_role);
 	std::int32_t GetPlayerSceneActorCount(std::monostate);

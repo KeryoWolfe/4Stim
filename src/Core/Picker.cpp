@@ -109,6 +109,9 @@ namespace Core
 	int                        g_playerRole = -1;   // the role the player chose (playerSelectRole...); -1 = none
 	std::uint32_t              g_leadActor = 0;     // a scene without the player: the NPC chosen for the first role; 0 = none
 	std::size_t                g_maxCast = 2;       // the most actors any scene has
+	// OpenScenePickerWith: the thread metadata a mod asked for (lowercase),
+	// given to the scene the picker starts; empty for the hotkey.
+	std::vector<std::string>   g_pickerMetadata;
 
 	// Where the player goes in a cast of two by OStim's PlayerAlways...
 	// settings: 0 (dominant), 1 (submissive), or -1 (no setting).
@@ -1165,6 +1168,31 @@ namespace Core
 			for (const auto index : order) {
 				ordered.push_back(static_cast<std::int32_t>(cast[index]));
 			}
+			// A mod's metadata (OpenScenePickerWith): a thread waiting for this
+			// cast, as a thread builder's, so the scene takes it (and its ID)
+			// when it starts, and the thread events carry the metadata.
+			std::vector<std::string> metadata;
+			{
+				std::scoped_lock lock(g_castLock);
+				metadata = std::exchange(g_pickerMetadata, {});
+			}
+			if (!metadata.empty()) {
+				const auto player = RE::PlayerCharacter::GetSingleton()->GetFormID();
+				const bool withPlayer = std::ranges::find(cast, player) != cast.end();
+				std::scoped_lock lock(g_threadsLock);
+				PruneStartingLocked();
+				if (withPlayer && g_threads.contains(0) && g_threads.at(0).status != ThreadRecord::Status::kEnded) {
+					REX::WARN("Picker: the player's thread is taken; the scene starts without the mod's metadata");
+				} else {
+					ThreadRecord record;
+					record.id = withPlayer ? 0 : g_nextThreadID++;
+					record.actors = ActorSlots<int>::Key(cast);
+					record.roleActors = cast;
+					record.metadata = std::move(metadata);
+					REX::INFO("Picker: thread {} waits for the scene, with the mod's metadata", record.id);
+					g_threads.insert_or_assign(record.id, std::move(record));
+				}
+			}
 			if (g_vm) {
 				RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> callback;
 				// Without the player, the scene goes where the first NPC picked stands.
@@ -1222,20 +1250,36 @@ namespace Core
 
 	// Opens the picker for a new scene: a_targetID already picked (0 = no
 	// one), the player in it unless a_npcsOnly.
-	void OpenPicker(std::int32_t a_targetID, bool a_npcsOnly)
+	// What a mod opening the picker asked for (OpenScenePickerWith): only
+	// these people listed, these already picked, this metadata on the scene.
+	struct PickerRequest
+	{
+		bool                       restricted = false;  // list only `only`
+		std::vector<std::uint32_t> only;
+		std::vector<std::uint32_t> picked;
+		std::vector<std::string>   metadata;
+	};
+
+	void OpenPicker(std::int32_t a_targetID, bool a_npcsOnly, PickerRequest a_request = {})
 	{
 		g_pickerMode = PickerMode::kStart;
 		g_startStep = StartStep::kActors;
 		// Look for actors and furniture first (on the main thread: it walks
 		// the loaded cells), then open the picker.
-		F4SE::GetTaskInterface()->AddTask([a_targetID, a_npcsOnly]() {
+		F4SE::GetTaskInterface()->AddTask([a_targetID, a_npcsOnly, request = std::move(a_request)]() {
 			{
 				REX::INFO("Picker: looking for actors (target {:08X})", static_cast<std::uint32_t>(a_targetID));
 				auto candidates = FindCandidates(g_settings.actorRadius);
 				REX::INFO("Picker: {} candidate(s) found", candidates.size());
+				if (request.restricted) {
+					// A mod's list: only those it named (still only the eligible ones near).
+					std::erase_if(candidates, [&](const Candidate& c) { return std::ranges::find(request.only, c.id) == request.only.end(); });
+					REX::INFO("Picker: {} of them on the list a mod gave", candidates.size());
+				}
 				auto running = SnapshotRunning();
 				std::scoped_lock lock(g_castLock);
 				g_cast.clear();
+				g_pickerMetadata = request.metadata;
 				g_placeChoice = -1;
 				g_playerRole = -1;
 				g_leadActor = 0;
@@ -1251,6 +1295,11 @@ namespace Core
 				const auto target = static_cast<std::uint32_t>(a_targetID);
 				if (target != 0 && std::ranges::any_of(candidates, [&](const Candidate& c) { return c.id == target; })) {
 					g_cast.push_back(target);  // the one the hotkey found: already picked
+				}
+				for (const auto id : request.picked) {  // the ones a mod ticked
+					if (std::ranges::find(g_cast, id) == g_cast.end() && std::ranges::any_of(candidates, [&](const Candidate& c) { return c.id == id; })) {
+						g_cast.push_back(id);
+					}
 				}
 				g_candidates = std::move(candidates);
 				g_maxCast = 1;
@@ -1289,6 +1338,40 @@ namespace Core
 	void OpenNPCScenePicker(std::monostate, std::int32_t a_targetID)
 	{
 		OpenPicker(a_targetID, true);
+	}
+
+	// For other mods: the picker with only a_candidates listed (those of them
+	// near and able to be in a scene), a_picked already ticked, the player in
+	// the scene, and a_metadataCSV as the new scene's thread metadata (as
+	// FourThreadBuilder.SetMetadataCSV), so the mod knows its scene in the
+	// thread events. Not something OStim has: its add-ons ask with message
+	// boxes or UIExtensions; asked for by the owner for 4Affinity.
+	void OpenScenePickerWith(std::monostate, std::vector<RE::Actor*> a_candidates, std::vector<RE::Actor*> a_picked, std::string a_metadataCSV)
+	{
+		PickerRequest request;
+		request.restricted = true;
+		for (const auto actor : a_candidates) {
+			if (actor) {
+				request.only.push_back(actor->GetFormID());
+			}
+		}
+		for (const auto actor : a_picked) {
+			if (actor) {
+				request.picked.push_back(actor->GetFormID());
+			}
+		}
+		for (const auto& m : SplitCSV(a_metadataCSV)) {
+			request.metadata.push_back(LowerCopy(m));
+		}
+		REX::INFO("Picker: opened by a mod: {} listed, {} picked, metadata \"{}\"", request.only.size(), request.picked.size(), a_metadataCSV);
+		OpenPicker(0, false, std::move(request));
+	}
+
+	// True: OpenScenePickerWith is there. A mod calls this first; with an
+	// older 4Stim.dll the call fails and returns false, so it can fall back.
+	bool HasScenePickerWith(std::monostate)
+	{
+		return true;
 	}
 
 	// Returns the form ID of the actor currently selected in the console, or

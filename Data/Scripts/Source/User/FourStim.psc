@@ -411,6 +411,21 @@ Function SetSceneFade(bool abFading) Global Native
 Function OpenScenePicker(int aiTargetID) Global Native
 Function OpenNPCScenePicker(int aiTargetID) Global Native
 
+; For other mods: opens the picker on its "Who's in the scene?" step with
+; only akCandidates listed (those of them near and able to be in a scene),
+; akPicked already ticked and the player in the scene. The player can tick
+; and untick them, then goes on to the furniture, position and scene steps
+; as with the hotkey. The scene it starts gets asMetadataCSV as its thread
+; metadata (as FourThreadBuilder.SetMetadataCSV), so the mod can tell its
+; scene in the thread events (FourThread.HasMetadata in 4stim_thread_start,
+; FourJSON.GetMetadata in 4stim_thread_end). Closing the picker starts
+; nothing. Not something OStim has.
+Function OpenScenePickerWith(Actor[] akCandidates, Actor[] akPicked, string asMetadataCSV) Global Native
+
+; True when OpenScenePickerWith is there (4Stim 0.6.0 or later). With an
+; older 4Stim.dll the call fails and returns false: fall back then.
+bool Function HasScenePickerWith() Global Native
+
 ; ---- Speed and navigation (the focused scene) ----
 ; The focused scene is the one the player is in, or an NPC scene the player
 ; started to watch with the free camera. It's the scene the HUD shows.

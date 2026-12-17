@@ -114,6 +114,8 @@ namespace Core
 		a_vm->BindNativeMethod(SCRIPT_NAME, "SaveStartView"sv, SaveStartView);
 		a_vm->BindNativeMethod(SCRIPT_NAME, "OpenScenePicker"sv, OpenScenePicker);
 		a_vm->BindNativeMethod(SCRIPT_NAME, "OpenNPCScenePicker"sv, OpenNPCScenePicker);
+		a_vm->BindNativeMethod(SCRIPT_NAME, "OpenScenePickerWith"sv, OpenScenePickerWith);
+		a_vm->BindNativeMethod(SCRIPT_NAME, "HasScenePickerWith"sv, HasScenePickerWith);
 		a_vm->BindNativeMethod(SCRIPT_NAME, "OpenSceneNavigation"sv, OpenSceneNavigation);
 		a_vm->BindNativeMethod(SCRIPT_NAME, "ChangeSceneSpeed"sv, ChangeSceneSpeed);
 		a_vm->BindNativeMethod(SCRIPT_NAME, "NavigateScene"sv, NavigateScene);
