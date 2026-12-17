@@ -116,6 +116,7 @@ int PENDING_QUEST = 3 const
 
 int TIMER_POLL = 1 const
 int TIMER_SLEEP = 2 const
+float WAKE_WAIT = 30.0 const   ; seconds to wait after sleeping for a companion to finish talking
 float SLEEP_DELAY = 2.0 const  ; seconds after waking, for the sleep menu and fade to clear
 float POLL_IDLE = 5.0 const   ; a companion with the player, nothing happening
 float POLL_WATCH = 1.0 const  ; in a conversation, or an offer waiting
@@ -355,18 +356,33 @@ Function AfterSleep()
 	if !chosen
 		return
 	endif
+	; A companion often says something as you wake (a comment, a scene): wait
+	; for it, up to WAKE_WAIT seconds, instead of giving up.
+	float waited = 0.0
 	int i = 0
 	while i < chosen.Length
 		Actor who = chosen[i]
 		if !who || !Following || Following.Find(who) < 0
+			Log("after sleeping: " + NameOf(who) + " isn't following any more")
 			return
 		endif
-		if InDialogue(who) || !CanStart(who)
-			Log("after sleeping: " + who + " can't start now (combat, too far, unloaded or in a scene)")
+		if !CanStart(who)
+			Log("after sleeping: " + NameOf(who) + " can't start now (combat, too far, unloaded or in a scene): " + WhyNot(who))
 			return
 		endif
-		i += 1
+		if InDialogue(who) && waited < WAKE_WAIT
+			Utility.Wait(1.0)
+			waited += 1.0
+		elseif InDialogue(who)
+			Log("after sleeping: " + NameOf(who) + " still talking or in a scene after " + waited + " s (talking " + who.IsTalking() + ", in a scene " + who.IsInScene() + ")")
+			return
+		else
+			i += 1
+		endif
 	endwhile
+	if waited > 0
+		Log("after sleeping: waited " + waited + " s for them to finish talking")
+	endif
 	StartSceneWith(chosen, "sleep")
 EndFunction
 
@@ -427,6 +443,14 @@ Actor[] Function ChooseCompanions(Actor[] akCandidates)
 			n += 1
 		endwhile
 		picked.SetValue(pickedCount as float)
+		if shows == 0
+			ReferenceAlias first = chooser.GetAlias(0) as ReferenceAlias
+			string filled = "no alias 0"
+			if first
+				filled = "alias 0 holds " + first.GetReference()
+			endif
+			Log("chooser: running " + chooser.IsRunning() + ", " + filled)
+		endif
 		int answer = choose.Show()
 		shows += 1
 		if answer >= 0 && answer < BUTTON_START
@@ -723,6 +747,23 @@ bool Function InDialogue(Actor akWho)
 	endif
 	int i = Records.FindStruct("Who", akWho)
 	return i < 0 || Records[i].DialogueTicks < SCENE_TICKS
+EndFunction
+
+; Why CanStart is false, for the log.
+string Function WhyNot(Actor akWho)
+	Actor player = Game.GetPlayer()
+	if player.IsInCombat() || akWho.IsInCombat()
+		return "combat"
+	elseif !akWho.Is3DLoaded()
+		return "not loaded"
+	elseif akWho.GetDistance(player) > MAX_DISTANCE
+		return "too far (" + akWho.GetDistance(player) + ")"
+	elseif FourActor.GetThreadID(player) >= 0
+		return "you're in a 4Stim scene"
+	elseif FourActor.GetThreadID(akWho) >= 0
+		return "in a 4Stim scene"
+	endif
+	return "nothing"
 EndFunction
 
 bool Function CanStart(Actor akWho)

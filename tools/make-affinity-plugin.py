@@ -137,7 +137,11 @@ def main(out):
                 # its global 1) and 2n+1 (picked, 2); Start 16, Nobody 17.
                 message(0x812, 'FourAffinity_Choose', '',
                         'You wake up. More than one of your companions wants to join you.\n\n'
-                        'Who joins you? Pick one or more, then Start.',
+                        'Who joins you? Pick one or more, then Start.\n\n'
+                        # The names again in the text, in the buttons' order: in game the buttons'
+                        # <Alias=...> came out blank (12-16) even with Stores Text; if the text
+                        # shows them, buttons don't take text replacement.
+                        + '\n'.join('<Alias=Choice%d>' % n for n in range(1, 9)),
                         [b for n in range(8) for b in (
                             ('[  ] <Alias=Choice%d>' % (n + 1), [condition_global(0x80A + n, 1)]),
                             ('[X] <Alias=Choice%d>' % (n + 1), [condition_global(0x80A + n, 2)]))]
