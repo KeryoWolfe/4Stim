@@ -1315,7 +1315,9 @@ namespace Core
 			if (player && g_settings.useFurniture) {
 				REX::INFO("Picker: looking for furniture");
 				Furniture::Reload();
-				found = FurnitureNear(player->GetPosition(), player);
+				// A mod's list (OpenScenePickerWith): its candidates' own furniture
+				// counts (the bed they lie in). The hotkey's cast isn't known yet.
+				found = FurnitureNear(player->GetPosition(), player, request.only);
 				REX::INFO("Picker: {} furniture found", found.size());
 			}
 			{

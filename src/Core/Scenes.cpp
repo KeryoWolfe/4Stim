@@ -483,9 +483,10 @@ namespace Core
 		}
 	}
 
-	std::vector<Furniture::Found> FurnitureNear(const RE::NiPoint3& a_center, RE::TESObjectREFR* a_from)
+	// a_cast: the scene's actors, whose own furniture still counts (FindNear).
+	std::vector<Furniture::Found> FurnitureNear(const RE::NiPoint3& a_center, RE::TESObjectREFR* a_from, const std::vector<std::uint32_t>& a_cast)
 	{
-		auto found = Furniture::FindNear(a_center, g_settings.furnitureRadius, g_settings.furnitureHeight, g_settings.logFurniture, a_from);
+		auto found = Furniture::FindNear(a_center, g_settings.furnitureRadius, g_settings.furnitureHeight, g_settings.logFurniture, a_from, a_cast);
 		std::erase_if(found, [](const Furniture::Found& f) {
 			return f.ref && std::ranges::any_of(g_activeScenes, [&](const ActiveScene& a_scene) { return a_scene.furnitureRef == f.ref; });
 		});

@@ -82,7 +82,11 @@ namespace Furniture
 	// log with its model, for writing type files. With a_from (who stands
 	// at a_center: its cell is searched by ray casts), also the nearest wall
 	// for types anchored on "wall".
-	std::vector<Found> FindNear(const RE::NiPoint3& a_center, float a_radius, float a_maxHeight, bool a_log, RE::TESObjectREFR* a_from = nullptr);
+	// a_cast: the scene's actors. Furniture one of them is in (a companion
+	// lying in the bed you woke in) still counts: they're taken out of it as
+	// the scene starts. OStim skips any furniture in use; 4Stim departs here.
+	std::vector<Found> FindNear(const RE::NiPoint3& a_center, float a_radius, float a_maxHeight, bool a_log, RE::TESObjectREFR* a_from = nullptr,
+		const std::vector<std::uint32_t>& a_cast = {});
 
 	// Where a scene goes on a found piece: SpotFor on its object, or for a
 	// wall its spot with the type's offset and rotation. a_near: who the

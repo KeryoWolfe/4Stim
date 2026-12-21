@@ -324,7 +324,7 @@ namespace Core
 			const auto firstActor = RE::TESForm::GetFormByID<RE::Actor>(cast.front());
 			const auto firstScene = starting.empty() ? nullptr : SceneRegistry::Find(starting.front().scene);
 			if (firstActor) {
-				for (const auto& found : FurnitureNear(firstActor->data.location, firstActor)) {
+				for (const auto& found : FurnitureNear(firstActor->data.location, firstActor, cast)) {
 					if (firstScene ? (!firstScene->furniture.empty() && SceneFitsFurniture(*firstScene, found.type)) : !ScenesForActors(cast, found.type).empty()) {
 						piece = found;
 						break;
@@ -615,7 +615,7 @@ namespace Core
 			const auto                      scene = SceneRegistry::Find(b.starting.front().scene);
 			std::optional<Furniture::Found> piece;
 			if (scene && !scene->furniture.empty()) {
-				for (const auto& found : FurnitureNear(first->data.location, first)) {
+				for (const auto& found : FurnitureNear(first->data.location, first, b.actors)) {
 					if (SceneFitsFurniture(*scene, found.type)) {
 						piece = found;
 						break;
@@ -649,7 +649,7 @@ namespace Core
 		// OStim's selectFurniture: the furniture near that some scene for
 		// these actors plays on; asked (SetSelectFurniture), else the nearest.
 		std::vector<Furniture::Found> found;
-		for (auto& f : FurnitureNear(first->data.location, first)) {
+		for (auto& f : FurnitureNear(first->data.location, first, b.actors)) {
 			if (!ScenesForActors(b.actors, f.type).empty()) {
 				found.push_back(std::move(f));
 			}

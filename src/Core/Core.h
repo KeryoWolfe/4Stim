@@ -345,7 +345,7 @@ namespace Core
 
 	// Furniture near a_center (FindNear, walls by ray casts from a_from's
 	// cell), less what running scenes are on.
-	std::vector<Furniture::Found> FurnitureNear(const RE::NiPoint3& a_center, RE::TESObjectREFR* a_from);
+	std::vector<Furniture::Found> FurnitureNear(const RE::NiPoint3& a_center, RE::TESObjectREFR* a_from, const std::vector<std::uint32_t>& a_cast = {});
 
 	// The furniture the next scene started for these actors goes on (set
 	// when the picker starts a furniture scene).
@@ -803,7 +803,7 @@ namespace Core
 	void RestoreGravity(RE::Actor* a_actor);
 	void RestoreTouched(std::uint32_t a_actor);
 	void FreeFurniture(ActiveScene& a_scene);
-	std::vector<Furniture::Found> FurnitureNear(const RE::NiPoint3& a_center, RE::TESObjectREFR* a_from);
+	std::vector<Furniture::Found> FurnitureNear(const RE::NiPoint3& a_center, RE::TESObjectREFR* a_from, const std::vector<std::uint32_t>& a_cast = {});
 	void SetFurnitureScales(ActiveScene& a_scene, std::uint32_t a_ref, const std::string& a_type);
 	ActiveScene* FindActiveScene(std::uint32_t a_actorID);
 

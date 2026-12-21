@@ -301,7 +301,7 @@ namespace FourStim
 				return;
 			}
 			Furniture::Reload();
-			auto found = FurnitureNear(active->center, RE::TESForm::GetFormByID<RE::Actor>(active->actors.front()));
+			auto found = FurnitureNear(active->center, RE::TESForm::GetFormByID<RE::Actor>(active->actors.front()), active->actors);
 			std::erase_if(found, [&](const Furniture::Found& f) {
 				return (f.ref && f.ref == active->furnitureRef) || ScenesForRunning(active->actors, f.type).empty();
 			});

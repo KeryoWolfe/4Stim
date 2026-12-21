@@ -918,8 +918,9 @@ namespace Furniture
 		}
 
 		// Furniture an actor is in now (sitting, sleeping, at a workbench):
-		// OStim's isInUse, which its picker skips. Read-only, any thread.
-		std::unordered_set<std::uint32_t> FurnitureInUse()
+		// OStim's isInUse, which its picker skips. Not what a_cast (the scene's
+		// own actors) are in: the scene takes them out of it. Read-only, any thread.
+		std::unordered_set<std::uint32_t> FurnitureInUse(const std::vector<std::uint32_t>& a_cast)
 		{
 			std::unordered_set<std::uint32_t> out;
 			const auto lists = RE::ProcessLists::GetSingleton();
@@ -929,7 +930,7 @@ namespace Furniture
 			for (const auto& handle : lists->highActorHandles) {
 				const auto actor = handle.get();
 				const auto data = actor && actor->currentProcess ? actor->currentProcess->middleHigh : nullptr;
-				if (!data) {
+				if (!data || std::ranges::find(a_cast, actor->GetFormID()) != a_cast.end()) {
 					continue;
 				}
 				if (const auto ref = data->occupiedFurniture.get()) {
@@ -1025,9 +1026,10 @@ namespace Furniture
 		return it != g_types.end() ? it->second.name : std::string(a_type);
 	}
 
-	std::vector<Found> FindNear(const RE::NiPoint3& a_center, float a_radius, float a_maxHeight, bool a_log, RE::TESObjectREFR* a_from)
+	std::vector<Found> FindNear(const RE::NiPoint3& a_center, float a_radius, float a_maxHeight, bool a_log, RE::TESObjectREFR* a_from,
+		const std::vector<std::uint32_t>& a_cast)
 	{
-		const auto       inUse = FurnitureInUse();
+		const auto       inUse = FurnitureInUse(a_cast);
 		std::scoped_lock lock(g_lock);
 		EnsureLoaded();
 		std::vector<Found> found;
