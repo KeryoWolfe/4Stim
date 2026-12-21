@@ -28,6 +28,35 @@ namespace Core
 		}
 	}
 
+	// What the scene layer blocks (LockPlayerControls), apart from movement.
+	std::int32_t SceneLockedUserEvents()
+	{
+		using U = RE::UserEvents::USER_EVENT_FLAG;
+		return flag(U::kActivate) | flag(U::kMenu) | flag(U::kPOVSwitch) | flag(U::kFighting) | flag(U::kSneaking) |
+		       flag(U::kMainFour) | flag(U::kJumping) | flag(U::kVATS);
+	}
+
+	std::int32_t SceneLockedOtherEvents()
+	{
+		using O = RE::OtherInputEvents::OTHER_EVENT_FLAG;
+		return flag(O::kJournalTabs) | flag(O::kActivation) | flag(O::kFastTravel) | flag(O::kPOVChange) | flag(O::kVATS) |
+		       flag(O::kFavorites) | flag(O::kPipboyLight) | flag(O::kZKey) | flag(O::kRunning) | flag(O::kSprinting);
+	}
+
+	// While a message box is up (another mod's notification, a quest's
+	// question), the scene layer lets go of what it blocks, so the box takes
+	// its buttons (in game, a Sim Settlements 2 notification couldn't be
+	// dismissed with A in a scene); it blocks them again when the box
+	// closes. Movement is left as the view set it. Main thread (the input hook).
+	void SuspendSceneLayer(bool a_suspend)
+	{
+		if (g_sceneLayer) {
+			SetLayerUserEvents(SceneLockedUserEvents(), a_suspend);
+			SetLayerOtherEvents(SceneLockedOtherEvents(), a_suspend);
+			REX::INFO("Scene controls {} for a message box", a_suspend ? "let go" : "blocked again");
+		}
+	}
+
 	void LockPlayerControls(std::monostate)
 	{
 		F4SE::GetTaskInterface()->AddTask([]() {
@@ -39,14 +68,8 @@ namespace Core
 				REX::WARN("LockPlayerControls: couldn't allocate an input layer");
 				return;
 			}
-			using U = RE::UserEvents::USER_EVENT_FLAG;
-			using O = RE::OtherInputEvents::OTHER_EVENT_FLAG;
-			SetLayerUserEvents(flag(U::kActivate) | flag(U::kMenu) | flag(U::kPOVSwitch) | flag(U::kFighting) | flag(U::kSneaking) |
-								   flag(U::kMainFour) | flag(U::kJumping) | flag(U::kVATS),
-				false);
-			SetLayerOtherEvents(flag(O::kJournalTabs) | flag(O::kActivation) | flag(O::kFastTravel) | flag(O::kPOVChange) | flag(O::kVATS) |
-									flag(O::kFavorites) | flag(O::kPipboyLight) | flag(O::kZKey) | flag(O::kRunning) | flag(O::kSprinting),
-				false);
+			SetLayerUserEvents(SceneLockedUserEvents(), false);
+			SetLayerOtherEvents(SceneLockedOtherEvents(), false);
 			REX::INFO("LockPlayerControls: layer {} active", g_sceneLayer->layerID);
 		});
 	}

@@ -404,31 +404,32 @@ namespace HUD
 		// stay on, so the free camera still works. Main thread only.
 		RE::BSTSmartPointer<RE::BSInputEnableLayer> g_focusLayer;
 
+		using FocusU = RE::UserEvents::USER_EVENT_FLAG;
+		using FocusO = RE::OtherInputEvents::OTHER_EVENT_FLAG;
+		constexpr auto FOCUS_USER = static_cast<std::int32_t>(FocusU::kActivate) | static_cast<std::int32_t>(FocusU::kMenu) |
+		                            static_cast<std::int32_t>(FocusU::kFighting) | static_cast<std::int32_t>(FocusU::kJumping) |
+		                            static_cast<std::int32_t>(FocusU::kVATS) | static_cast<std::int32_t>(FocusU::kMainFour) |
+		                            static_cast<std::int32_t>(FocusU::kPOVSwitch) | static_cast<std::int32_t>(FocusU::kSneaking);
+		constexpr auto FOCUS_OTHER = static_cast<std::int32_t>(FocusO::kFavorites) | static_cast<std::int32_t>(FocusO::kActivation) |
+		                             static_cast<std::int32_t>(FocusO::kJournalTabs) | static_cast<std::int32_t>(FocusO::kVATS) |
+		                             static_cast<std::int32_t>(FocusO::kPOVChange) | static_cast<std::int32_t>(FocusO::kPipboyLight);
+
 		void SetFocusLayer(bool a_on)
 		{
 			const auto manager = RE::BSInputEnableManager::GetSingleton();
 			if (!manager) {
 				return;
 			}
-			using U = RE::UserEvents::USER_EVENT_FLAG;
-			using O = RE::OtherInputEvents::OTHER_EVENT_FLAG;
-			const auto user = static_cast<std::int32_t>(U::kActivate) | static_cast<std::int32_t>(U::kMenu) |
-			                  static_cast<std::int32_t>(U::kFighting) | static_cast<std::int32_t>(U::kJumping) |
-			                  static_cast<std::int32_t>(U::kVATS) | static_cast<std::int32_t>(U::kMainFour) |
-			                  static_cast<std::int32_t>(U::kPOVSwitch) | static_cast<std::int32_t>(U::kSneaking);
-			const auto other = static_cast<std::int32_t>(O::kFavorites) | static_cast<std::int32_t>(O::kActivation) |
-			                   static_cast<std::int32_t>(O::kJournalTabs) | static_cast<std::int32_t>(O::kVATS) |
-			                   static_cast<std::int32_t>(O::kPOVChange) | static_cast<std::int32_t>(O::kPipboyLight);
 			if (a_on && !g_focusLayer) {
 				if (!manager->AllocateNewLayer(g_focusLayer, "4Stim HUD") || !g_focusLayer) {
 					REX::WARN("HUD: couldn't allocate an input layer for focus");
 					return;
 				}
-				manager->EnableUserEvent(g_focusLayer->layerID, static_cast<U>(user), false, RE::UserEvents::SENDER_ID::kScript);
-				manager->EnableOtherEvent(g_focusLayer->layerID, static_cast<O>(other), false, RE::UserEvents::SENDER_ID::kScript);
+				manager->EnableUserEvent(g_focusLayer->layerID, static_cast<FocusU>(FOCUS_USER), false, RE::UserEvents::SENDER_ID::kScript);
+				manager->EnableOtherEvent(g_focusLayer->layerID, static_cast<FocusO>(FOCUS_OTHER), false, RE::UserEvents::SENDER_ID::kScript);
 			} else if (!a_on && g_focusLayer) {
-				manager->EnableUserEvent(g_focusLayer->layerID, U::kAll, true, RE::UserEvents::SENDER_ID::kScript);
-				manager->EnableOtherEvent(g_focusLayer->layerID, O::kAll, true, RE::UserEvents::SENDER_ID::kScript);
+				manager->EnableUserEvent(g_focusLayer->layerID, FocusU::kAll, true, RE::UserEvents::SENDER_ID::kScript);
+				manager->EnableOtherEvent(g_focusLayer->layerID, FocusO::kAll, true, RE::UserEvents::SENDER_ID::kScript);
 				g_focusLayer.reset();
 			}
 		}
@@ -1233,6 +1234,17 @@ namespace HUD
 			default:
 				return nullptr;
 			}
+		}
+	}
+
+	// As Core::SuspendSceneLayer: the focus layer lets go while a message
+	// box is up, and blocks again after. Main thread (the input hook).
+	void SuspendFocusLayer(bool a_suspend)
+	{
+		const auto manager = RE::BSInputEnableManager::GetSingleton();
+		if (manager && g_focusLayer) {
+			manager->EnableUserEvent(g_focusLayer->layerID, static_cast<FocusU>(FOCUS_USER), a_suspend, RE::UserEvents::SENDER_ID::kScript);
+			manager->EnableOtherEvent(g_focusLayer->layerID, static_cast<FocusO>(FOCUS_OTHER), a_suspend, RE::UserEvents::SENDER_ID::kScript);
 		}
 	}
 

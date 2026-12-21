@@ -1123,6 +1123,7 @@ namespace Core
 	constexpr std::int32_t flag(RE::UserEvents::USER_EVENT_FLAG a_flag) { return static_cast<std::int32_t>(a_flag); }
 	constexpr std::int32_t flag(RE::OtherInputEvents::OTHER_EVENT_FLAG a_flag) { return static_cast<std::int32_t>(a_flag); }
 	void LockPlayerControls(std::monostate);
+	void SuspendSceneLayer(bool a_suspend);  // while a message box is up (main thread)
 	void UnlockPlayerControls(std::monostate);
 	void SaveStartView(std::monostate);
 	bool LoadingOrFading();

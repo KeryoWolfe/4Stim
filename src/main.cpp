@@ -13,8 +13,21 @@ namespace Core
 		using func_t = void (*)(RE::BSInputEventReceiver*, const RE::InputEvent*);
 		static inline func_t original = nullptr;
 
+		static inline bool messageBoxUp = false;
+
 		static void Thunk(RE::BSInputEventReceiver* a_this, const RE::InputEvent* a_queueHead)
 		{
+			// A message box (another mod's notification, a quest's question)
+			// gets its buttons in a scene: 4Stim's input layers let go while
+			// one is up (SuspendSceneLayer), and block again once it's gone.
+			if (const auto ui = RE::UI::GetSingleton()) {
+				const bool up = ui->GetMenuOpen("MessageBoxMenu");
+				if (up != messageBoxUp) {
+					messageBoxUp = up;
+					SuspendSceneLayer(up);
+					HUD::SuspendFocusLayer(up);
+				}
+			}
 			// The scene keys 4Stim handles in a player scene stop here, as
 			// OStim's do (ConsumesButton): they're unlinked from the queue for
 			// the game's call and linked back after it, as the queue belongs

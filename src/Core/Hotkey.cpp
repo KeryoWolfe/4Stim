@@ -41,11 +41,22 @@ namespace Core
 	// queue before the game's menu controls and other mods' handlers see it.
 	bool ConsumesButton(const RE::ButtonEvent* a_event)
 	{
-		if (!a_event->QJustPressed() || !GetPlayerScene().Active()) {
+		if (!GetPlayerScene().Active()) {
 			return false;
 		}
 		const auto ui = RE::UI::GetSingleton();
 		if (!ui || ui->menuMode > 0 || ui->GetMenuOpen("Console") || ui->GetMenuOpen(PICKER_MENU)) {
+			return false;
+		}
+		// Jump, pressed, held and let go: the scene layer turns jumping off,
+		// but what reads the button itself still saw it (in game, the Gutsy
+		// robot backpack's thruster fired in a scene). The HUD still gets the
+		// button (HandleButton runs for every event): on a controller it's A.
+		static const RE::BSFixedString JUMP{ "Jump" };
+		if (a_event->QRawUserEvent() == JUMP) {
+			return true;
+		}
+		if (!a_event->QJustPressed()) {
 			return false;
 		}
 		const auto  code = static_cast<std::uint32_t>(a_event->idCode);

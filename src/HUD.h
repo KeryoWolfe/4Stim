@@ -79,6 +79,7 @@ namespace HUD
 
 	[[nodiscard]] bool IsOpen();
 	[[nodiscard]] bool IsFocused();
+	void               SuspendFocusLayer(bool a_suspend);  // while a message box is up
 	void               SetFocus(bool a_focused);  // any thread
 
 	// Input while the HUD is focused: arrow keys / d-pad, Enter / A, Esc /
