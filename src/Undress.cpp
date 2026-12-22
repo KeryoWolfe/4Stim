@@ -32,6 +32,7 @@ namespace Undress
 		{
 			std::uint64_t              handled = 0;  // bit (slot - 30): already taken off (or asked to)
 			std::vector<std::uint32_t> items;        // what was taken off, to put back on
+			std::vector<std::uint32_t> always;       // of those, what comes back whatever bRedress says (a jetpack)
 			bool                       leftoversLogged = false;  // what a full undress left on, logged once
 		};
 
@@ -152,6 +153,36 @@ namespace Undress
 				}
 				if (equipped && (object->GetFilledSlots() & a_mask) && std::ranges::find(items, object->GetFormID()) == items.end()) {
 					items.push_back(object->GetFormID());
+				}
+			}
+			return items;
+		}
+
+		// Worn items giving the actor a jetpack (an effect of the engine's
+		// Jetpack archetype from an item's enchantment, the power armor
+		// jetpack or the Gutsy robot backpack's Thruster): the game fires it on
+		// the jump button whenever the actor is off the ground, which a scene
+		// actor with no gravity always is, and nothing in the input reaches
+		// it. A condition doesn't stop it (the Gutsy Thruster / Workshop Plus
+		// fix found that); the item has to come off. Main thread.
+		std::vector<std::uint32_t> JetpackItems(RE::Actor* a_actor)
+		{
+			std::vector<std::uint32_t> items;
+			const auto list = a_actor ? a_actor->GetActiveEffectList() : nullptr;
+			if (!list) {
+				return items;
+			}
+			const auto worn = WornIn(a_actor, 0xFFFFFFFF);
+			for (const auto& effect : list->data) {
+				if (!effect || !effect->effect || !effect->effect->effectSetting || !effect->source) {
+					continue;
+				}
+				if (effect->effect->effectSetting->data.archetype.get() != RE::EffectArchetypes::ArchetypeID::kJetpack) {
+					continue;
+				}
+				const auto id = effect->source->GetFormID();
+				if (std::ranges::find(worn, id) != worn.end() && std::ranges::find(items, id) == items.end()) {
+					items.push_back(id);
 				}
 			}
 			return items;
@@ -424,10 +455,48 @@ namespace Undress
 		}
 	}
 
+	// A jetpack (JetpackItems) comes off as actors join a scene, whatever the
+	// undress settings say (OStim has no such thing: Skyrim has no jetpacks),
+	// and goes back on when the scene ends, bRedress or not.
+	void TakeOffJetpacks(const std::vector<std::uint32_t>& a_ids)
+	{
+		F4SE::GetTaskInterface()->AddTask([a_ids]() {
+			for (const auto id : a_ids) {
+				const auto actor = RE::TESForm::GetFormByID<RE::Actor>(id);
+				auto       items = JetpackItems(actor);
+				if (items.empty()) {
+					continue;
+				}
+				std::string names;
+				for (const auto item : items) {
+					const auto form = RE::TESForm::GetFormByID(item);
+					const auto armor = form ? form->As<RE::TESObjectARMO>() : nullptr;
+					const char* name = armor ? armor->GetFullName() : nullptr;
+					names += std::format("{}{:08X} \"{}\"", names.empty() ? "" : ", ", item, name ? name : "");
+				}
+				REX::INFO("Undress: {:08X} takes off what gives them a jetpack for the scene: {}", id, names);
+				NoteStripped(id, items);
+				{
+					std::scoped_lock lock(g_lock);
+					auto& always = g_states[id].always;
+					always.insert(always.end(), items.begin(), items.end());
+				}
+				if (const auto vm = FourStim::GetVM()) {
+					std::vector<std::int32_t> ids(items.begin(), items.end());
+					RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> callback;
+					Compat::DispatchStaticCall(vm, "FourStimUndress"sv, "Strip"sv, callback, static_cast<std::int32_t>(id), ids, 0.0F);
+				}
+			}
+		});
+	}
+
 	void SceneEntered(const std::vector<std::uint32_t>& a_ids, const SceneRegistry::Scene& a_scene, bool a_start)
 	{
 		// A new scene: steps left from the last one won't happen.
 		std::erase_if(g_timed, [&](const Timed& t) { return std::ranges::find(a_ids, t.actor) != a_ids.end(); });
+		if (a_start) {
+			TakeOffJetpacks(a_ids);
+		}
 		if (!g_config.enabled) {
 			return;
 		}
@@ -623,9 +692,20 @@ namespace Undress
 	{
 		if (g_config.papyrusUndressing) {
 			// OStim's UsePapyrusUndressing: the add-on's FourUndress dresses them.
+			// A jetpack 4Stim took off itself (TakeOffJetpacks) it puts back.
+			std::vector<std::int32_t> always;
 			{
 				std::scoped_lock lock(g_lock);
+				if (const auto it = g_states.find(a_id); it != g_states.end()) {
+					always.assign(it->second.always.begin(), it->second.always.end());
+				}
 				g_states.erase(a_id);
+			}
+			if (const auto vm = always.empty() ? nullptr : FourStim::GetVM()) {
+				RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> callback;
+				const std::vector<std::int32_t> none(always.size(), -1);
+				Compat::DispatchStaticCall(vm, "FourStimUndress"sv, "Redress"sv, callback, static_cast<std::int32_t>(a_id), always, 0.0F, none,
+					std::vector<std::int32_t>{}, std::vector<float>{}, std::vector<float>{});
 			}
 			if (const auto vm = (g_config.redress || a_force) ? FourStim::GetVM() : nullptr) {
 				REX::INFO("Undress: {:08X}: FourUndress.Redress (Papyrus undressing)", a_id);
@@ -641,12 +721,16 @@ namespace Undress
 			if (it == g_states.end()) {
 				return;
 			}
+			const bool all = g_config.redress || a_force;
 			for (const auto item : it->second.items) {
-				items.push_back(static_cast<std::int32_t>(item));
+				// Without bRedress, only a jetpack 4Stim took off itself goes back on.
+				if (all || std::ranges::find(it->second.always, item) != it->second.always.end()) {
+					items.push_back(static_cast<std::int32_t>(item));
+				}
 			}
 			g_states.erase(it);
 		}
-		if (items.empty() || (!g_config.redress && !a_force)) {
+		if (items.empty()) {
 			return;
 		}
 		// After a scene, NPCs dress a body part at a time with the redress
