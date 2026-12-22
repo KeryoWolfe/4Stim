@@ -121,7 +121,8 @@ namespace FourStimNG_API
 
 		enum class InterfaceVersion : std::uint8_t
 		{
-			V1
+			V1,
+			V2  // as OStim's (26 November 2026): V2 appends MigrateThreadToScene to IThreadInterface
 		};
 
 		enum class APIResult : std::uint8_t
@@ -281,16 +282,24 @@ namespace FourStimNG_API
 			virtual bool         IsUnrestrictedNavigation() noexcept = 0;
 			virtual bool         IsIntendedSexOnly() noexcept = 0;
 			virtual std::int32_t GetActorPosition(std::uint32_t threadID, std::uint32_t actorFormID) noexcept = 0;
+
+			// --- V2 (ask for InterfaceVersion::V2) ---
+			// As MigrateThread, but the new thread starts at startingSceneID
+			// (nullptr or "" for one picked as usual). OStim's MigrateThreadToScene.
+			virtual std::int32_t MigrateThreadToScene(std::uint32_t threadID, const std::uint32_t* actorFormIDs, std::uint32_t actorCount,
+				const char* startingSceneID, void (*onComplete)(std::int32_t newThreadID, void* context) = nullptr, void* context = nullptr,
+				int startDelayMs = 500) noexcept = 0;
 		};
 
 		using _RequestPluginAPI_Thread = IThreadInterface* (*)(InterfaceVersion a_interfaceVersion, const char* a_pluginName, PluginVersion a_pluginVersion);
 
 #ifndef FOURSTIM_API_IMPLEMENTATION
-		inline IThreadInterface* GetAPI(const char* pluginName, std::uint16_t major = 1, std::uint16_t minor = 0, std::uint16_t patch = 0)
+		inline IThreadInterface* GetAPI(const char* pluginName, std::uint16_t major = 1, std::uint16_t minor = 0, std::uint16_t patch = 0,
+			InterfaceVersion requestedVersion = InterfaceVersion::V1)
 		{
 			const auto module = GetModuleHandleA("4Stim.dll");
 			const auto request = module ? reinterpret_cast<_RequestPluginAPI_Thread>(reinterpret_cast<void*>(GetProcAddress(module, "RequestPluginAPI_Thread"))) : nullptr;
-			return request ? request(InterfaceVersion::V1, pluginName, { major, minor, patch, 0 }) : nullptr;
+			return request ? request(requestedVersion, pluginName, { major, minor, patch, 0 }) : nullptr;
 		}
 #endif
 	}

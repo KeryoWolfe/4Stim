@@ -95,6 +95,7 @@ namespace Core
 				Undress::QueryPapyrusUndressing();
 			}
 			SceneEvents::Clear();
+			Core::SuppressGreetings(false);  // greetings back, if a scene had them off
 			ModEvents::Clear();  // as SKSE's: scripts register again after a load
 			PenisMesh::Clear();  // form IDs of the last game's created actors can come back as others
 			SetPlayerScene({});
@@ -568,5 +569,6 @@ extern "C" __declspec(dllexport) FourStimNG_API::Thread::IThreadInterface* Reque
 	}
 	REX::INFO("RequestPluginAPI_Thread: interface version {} for {} {}.{}.{}", static_cast<int>(a_version) + 1, a_pluginName,
 		a_pluginVersion.major, a_pluginVersion.minor, a_pluginVersion.patch);
-	return a_version == FourStimNG_API::Thread::InterfaceVersion::V1 ? API::NGThreads() : nullptr;
+	// V2 only appends to V1's table (MigrateThreadToScene), so one object serves both.
+	return a_version == FourStimNG_API::Thread::InterfaceVersion::V1 || a_version == FourStimNG_API::Thread::InterfaceVersion::V2 ? API::NGThreads() : nullptr;
 }

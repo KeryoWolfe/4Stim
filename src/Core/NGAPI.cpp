@@ -74,9 +74,13 @@ namespace Core::API
 	// its actors are free (and a_delayMs more), a new one starts with
 	// a_actors on the same furniture, auto mode as it was, the actors'
 	// excitement carried over. a_onComplete gets the new ID or -1.
-	std::int32_t NGThreadInterface::MigrateThread(std::uint32_t a_id, const std::uint32_t* a_actors, std::uint32_t a_count,
+	// MigrateThreadToScene (V2, OStim's of 26 November 2026): the same,
+	// starting at a_scene (nullptr / "": picked as usual); MigrateThread
+	// calls it with none.
+	std::int32_t NGThreadInterface::MigrateThreadToScene(std::uint32_t a_id, const std::uint32_t* a_actors, std::uint32_t a_count, const char* a_scene,
 		void (*a_onComplete)(std::int32_t, void*), void* a_context, int a_delayMs) noexcept
 	{
+		const std::string scene = a_scene ? a_scene : "";
 		const auto fail = [&]() {
 			if (a_onComplete) {
 				a_onComplete(-1, a_context);
@@ -93,7 +97,7 @@ namespace Core::API
 			return fail();
 		}
 		if (!a_onComplete && std::this_thread::get_id() == g_mainThread) {
-			REX::WARN("Thread API: MigrateThread without a callback on the main thread would wait on itself: refused");
+			REX::WARN("Thread API: MigrateThread(ToScene) without a callback on the main thread would wait on itself: refused");
 			return -1;
 		}
 		const auto furniture = active->furnitureRef;
@@ -112,7 +116,7 @@ namespace Core::API
 			}
 		};
 		WithThread(oldID, [](ActiveScene& a) { EndActiveScene(a, "moved to a new thread by another plugin (Thread API MigrateThread)"); });
-		std::thread([oldID, cast, furniture, autoMode, excitement, done, a_delayMs]() {
+		std::thread([oldID, cast, furniture, autoMode, excitement, done, a_delayMs, scene]() {
 			// Wait for the old thread's actors to be released (10 s at most).
 			for (int i = 0; i < 100; ++i) {
 				std::this_thread::sleep_for(std::chrono::milliseconds(100));
@@ -123,7 +127,7 @@ namespace Core::API
 				});
 				if (answer.wait_for(std::chrono::seconds(2)) == std::future_status::ready && answer.get()) {
 					std::this_thread::sleep_for(std::chrono::milliseconds(std::max(a_delayMs, 0)));
-					F4SE::GetTaskInterface()->AddTask([cast, furniture, autoMode, excitement, done]() {
+					F4SE::GetTaskInterface()->AddTask([cast, furniture, autoMode, excitement, done, scene]() {
 						std::vector<RE::Actor*> actors;
 						for (const auto id : cast) {
 							actors.push_back(RE::TESForm::GetFormByID<RE::Actor>(id));
@@ -138,6 +142,9 @@ namespace Core::API
 						}
 						if (!autoMode) {
 							Natives::FourThreadBuilder::NoAutoMode({}, builder);
+						}
+						if (!scene.empty()) {
+							Natives::FourThreadBuilder::SetStartingAnimation({}, builder, scene);
 						}
 						const auto id = Natives::FourThreadBuilder::Start({}, builder);
 						if (id >= 0) {

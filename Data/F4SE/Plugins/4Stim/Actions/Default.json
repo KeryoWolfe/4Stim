@@ -3349,6 +3349,7 @@
 				}
 			},
 			"target": {
+				"moan": true,
 				"stimulation": 0.1,
 				"maxStimulation": 50,
 				"undressSlots": [
@@ -3685,6 +3686,7 @@
 				"moan": true
 			},
 			"target": {
+				"moan": true,
 				"stimulation": 0.1,
 				"maxStimulation": 50,
 				"undressSlots": [
@@ -3715,6 +3717,7 @@
 				"moan": true
 			},
 			"target": {
+				"moan": true,
 				"stimulation": 0.1,
 				"maxStimulation": 50,
 				"requirements": [

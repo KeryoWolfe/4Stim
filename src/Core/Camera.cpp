@@ -57,6 +57,45 @@ namespace Core
 		}
 	}
 
+	// As OStim's (17 December 2026): no NPC greets the player while she's in
+	// a scene. fAIMinGreetingDistance goes to 0 for the scene and back to what
+	// it was after (also on a load). Main thread.
+	namespace
+	{
+		std::optional<float> g_greetingDistanceBefore;
+
+		RE::Setting* GreetingDistance()
+		{
+			const auto settings = RE::GameSettingCollection::GetSingleton();
+			const auto setting = settings ? settings->GetSetting("fAIMinGreetingDistance") : nullptr;
+			return setting && setting->GetType() == RE::Setting::SETTING_TYPE::kFloat ? setting : nullptr;
+		}
+	}
+
+	void SuppressGreetings(bool a_suppress)
+	{
+		const auto setting = GreetingDistance();
+		if (!setting) {
+			if (a_suppress) {
+				REX::WARN("Greetings: fAIMinGreetingDistance not found, NPCs may greet the player in scenes");
+			}
+			return;
+		}
+		if (a_suppress) {
+			if (!g_greetingDistanceBefore) {
+				g_greetingDistanceBefore = setting->GetFloat();
+				setting->SetFloat(0.0F);
+				REX::INFO("Greetings: off for the scene (fAIMinGreetingDistance {} -> 0)", *g_greetingDistanceBefore);
+			}
+		} else if (g_greetingDistanceBefore) {
+			if (setting->GetFloat() == 0.0F) {  // as OStim: not if something else changed it since
+				setting->SetFloat(*g_greetingDistanceBefore);
+			}
+			REX::INFO("Greetings: back (fAIMinGreetingDistance {})", setting->GetFloat());
+			g_greetingDistanceBefore.reset();
+		}
+	}
+
 	void LockPlayerControls(std::monostate)
 	{
 		F4SE::GetTaskInterface()->AddTask([]() {
@@ -71,6 +110,7 @@ namespace Core
 			SetLayerUserEvents(SceneLockedUserEvents(), false);
 			SetLayerOtherEvents(SceneLockedOtherEvents(), false);
 			REX::INFO("LockPlayerControls: layer {} active", g_sceneLayer->layerID);
+			SuppressGreetings(true);
 		});
 	}
 
@@ -82,6 +122,7 @@ namespace Core
 			g_sceneLayer.reset();
 			REX::INFO("Player controls restored");
 		}
+		SuppressGreetings(false);
 	}
 
 	void UnlockPlayerControls(std::monostate)

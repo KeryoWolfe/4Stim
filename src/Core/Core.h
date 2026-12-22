@@ -1124,6 +1124,7 @@ namespace Core
 	constexpr std::int32_t flag(RE::OtherInputEvents::OTHER_EVENT_FLAG a_flag) { return static_cast<std::int32_t>(a_flag); }
 	void LockPlayerControls(std::monostate);
 	void SuspendSceneLayer(bool a_suspend);  // while a message box is up (main thread)
+	void SuppressGreetings(bool a_suppress);  // fAIMinGreetingDistance 0 during a player scene (main thread)
 	void UnlockPlayerControls(std::monostate);
 	void SaveStartView(std::monostate);
 	bool LoadingOrFading();
@@ -2365,9 +2366,14 @@ namespace Core
 				return std::ranges::any_of(ScenesForActors(cast, active->furnitureType), [](const auto& s) { return !s->IsTransition(); });
 			}
 			std::int32_t MigrateThread(std::uint32_t a_id, const std::uint32_t* a_actors, std::uint32_t a_count,
-				void (*a_onComplete)(std::int32_t, void*), void* a_context, int a_delayMs) noexcept override;
+				void (*a_onComplete)(std::int32_t, void*), void* a_context, int a_delayMs) noexcept override
+			{
+				return MigrateThreadToScene(a_id, a_actors, a_count, nullptr, a_onComplete, a_context, a_delayMs);
+			}
 			bool         IsUnrestrictedNavigation() noexcept override { return SceneRegistry::Rules().unrestricted; }
 			bool         IsIntendedSexOnly() noexcept override { return SceneRegistry::Rules().intendedSexOnly; }
+			std::int32_t MigrateThreadToScene(std::uint32_t a_id, const std::uint32_t* a_actors, std::uint32_t a_count, const char* a_scene,
+				void (*a_onComplete)(std::int32_t, void*), void* a_context, int a_delayMs) noexcept override;
 			std::int32_t GetActorPosition(std::uint32_t a_id, std::uint32_t a_actor) noexcept override
 			{
 				const auto active = FindThread(static_cast<std::int32_t>(a_id));

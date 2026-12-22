@@ -6,7 +6,7 @@ Written 29 October 2026, from the repository at `e21315e`, docs/TODO.md, docs/AL
 
 | | |
 |---|---|
-| Source of truth | OStim NG, github.com/VersuchDrei/OStimNG (GPL-3). The local copy was read at commit `2c98cb2` (22 October 2026). |
+| Source of truth | OStim NG, github.com/VersuchDrei/OStimNG (GPL-3). The local copy was read at commit `2c98cb2` (22 October 2026); its changes up to `7741d7d` (22 December 2026) were checked and ported where they apply (CHANGELOG 0.6.0). |
 | 4Stim | 0.3.0 alpha, GPL-3 with the modding exception (LICENSE, EXCEPTIONS). Native plugin (CommonLibF4, xmake), Papyrus scripts, ActionScript 3 HUD, test animation pack. |
 | Primary runtime | Fallout 4 1.11.240 (Steam), Address Library. Other versions through Runtime Database: experimental (docs/OLDGEN.md). |
 | Owner's test setup | Mod Organizer 2, profile "4Stim Testing", a large load order (not a clean install). |
