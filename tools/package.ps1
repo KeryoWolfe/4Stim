@@ -6,9 +6,10 @@ Packages a 4Stim build for testers: one mod-manager archive,
                        sounds, scripts) always, and, ticked by default, the
                        test animation pack and the Equip Objects add-on
                        (strap-ons and tongues, Optional\4Stim Equip Objects
-                       in this repository), and, unticked, the 4Affinity
-                       example when it's packaged. -NoFomod writes the old
-                       single mod (everything but 4Affinity, no installer).
+                       in this repository). 4Affinity is uploaded as its own
+                       add-on (owner, 22 December 2026), so it's not in the
+                       installer. -NoFomod writes the old single mod (no
+                       installer).
 
 and, when its script has been compiled, the API example mod,
 
@@ -246,7 +247,6 @@ if ($NoFomod) {
     # A FOMOD installer (MO2, Vortex): each part in its own folder, picked in
     # fomod\ModuleConfig.xml.
     $parts = @(@("00 4Stim", $core), @("10 Test Animations", $anims), @("20 Equip Objects", $equip))
-    if ($affinity.Count) { $parts += , @("30 4Affinity", $affinity) }
     foreach ($part in $parts) { foreach ($e in $part[1]) { [void]$all.Add(@($e[0], ($part[0] + '/' + $e[1]))) } }
     $fomodDir = Join-Path ([System.IO.Path]::GetTempPath()) "4Stim-fomod-$tag"
     New-Item -ItemType Directory -Force -Path $fomodDir | Out-Null
@@ -261,16 +261,6 @@ if ($NoFomod) {
   <Groups><element>Animation</element></Groups>
 </fomod>
 "@
-    $affinityPlugin = ""
-    if ($affinity.Count) {
-        $affinityPlugin = @"
-          <plugin name="4Affinity (example add-on)">
-            <description>An example mod for 4Stim's Papyrus API: companions offer a scene when their affinity reaches a new level, after a passed romance check, and after sleeping (the higher the affinity, the likelier). It has its own MCM page. Optional; it can also be installed later from its own archive.</description>
-            <files><folder source="30 4Affinity" destination="" priority="0" /></files>
-            <typeDescriptor><type name="Optional" /></typeDescriptor>
-          </plugin>
-"@
-    }
     $config = @"
 <?xml version="1.0" encoding="utf-8"?>
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://qconsulting.ca/fo3/ModConfig5.0.xsd">
@@ -293,7 +283,6 @@ if ($NoFomod) {
               <files><folder source="20 Equip Objects" destination="" priority="0" /></files>
               <typeDescriptor><type name="Recommended" /></typeDescriptor>
             </plugin>
-$affinityPlugin
           </plugins>
         </group>
       </optionalFileGroups>

@@ -110,7 +110,7 @@ Compile the scripts in `Data\Scripts\Source\User\` with the Creation Kit's Papyr
 
 ### Test builds
 
-`tools\package.ps1` packages a test build: `4Stim-<version>-beta.zip` (now 0.6.0), a FOMOD installer (the framework always; the test pack and the Equip Objects add-on ticked by default; the 4Affinity example unticked, when its script is compiled; `-NoFomod` for the old single mod), with the testers' read-me (docs/BETA.md), in `release\`. `-Stage alpha` makes alpha archives with docs/ALPHA.md. Build the plugin, movies and scripts first. The top of the script says where it takes each file from; it stops if one is missing or if anything SOURCE_AUDIT.md keeps out of packages is in one (vampire and tailjob animations are left out of the test pack), and warns about anything older than its source:
+`tools\package.ps1` packages a test build: `4Stim-<version>-beta.zip` (now 0.6.0), a FOMOD installer (the framework always; the test pack and the Equip Objects add-on ticked by default; `-NoFomod` for the old single mod; 4Affinity gets its own archive, uploaded as a separate add-on), with the testers' read-me (docs/BETA.md), in `release\`. `-Stage alpha` makes alpha archives with docs/ALPHA.md. Build the plugin, movies and scripts first. The top of the script says where it takes each file from; it stops if one is missing or if anything SOURCE_AUDIT.md keeps out of packages is in one (vampire and tailjob animations are left out of the test pack), and warns about anything older than its source:
 
 ```bat
 powershell -ExecutionPolicy Bypass -File tools\package.ps1
