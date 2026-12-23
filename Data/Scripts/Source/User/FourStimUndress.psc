@@ -150,3 +150,60 @@ Function RemoveObjects(int aiActorID, int[] aiItemIDs) Global
 		i += 1
 	endwhile
 EndFunction
+
+; Jetpack abilities (4Stim.dll's TakeOffJetpacks): an ability spell giving
+; an actor a jetpack (a script hands it out, as the Gutsy Thruster / Workshop
+; Plus flight fix does) is taken away for the scene: the game fires a jetpack
+; on the jump button whenever its actor is off the ground, which a scene
+; actor always is.
+Function TakeAbilities(int aiActorID, int[] aiSpellIDs) Global
+	Actor akActor = Game.GetForm(aiActorID) as Actor
+	int i = 0
+	while akActor && i < aiSpellIDs.Length
+		Spell s = Game.GetForm(aiSpellIDs[i]) as Spell
+		if s
+			akActor.RemoveSpell(s)
+		endif
+		i += 1
+	endwhile
+EndFunction
+
+; Gives them back once everything the actor wore when they were taken is on
+; again (redressing takes a while), waiting up to 20 seconds. If something
+; stays off (bRedress off, the backpack left off), they stay away: the item's
+; own script gives its ability back when it goes on again.
+Function GiveAbilities(int aiActorID, int[] aiSpellIDs, int[] aiWornIDs) Global
+	Actor akActor = Game.GetForm(aiActorID) as Actor
+	if !akActor
+		return
+	endif
+	float waited = 0.0
+	bool dressed = false
+	while !dressed && waited < 20.0
+		dressed = true
+		int w = 0
+		while dressed && w < aiWornIDs.Length
+			Form item = Game.GetForm(aiWornIDs[w])
+			if item && !akActor.IsEquipped(item)
+				dressed = false
+			endif
+			w += 1
+		endwhile
+		if !dressed
+			Utility.Wait(1.0)
+			waited += 1.0
+		endif
+	endwhile
+	if !dressed
+		Debug.Trace("[4Stim] " + akActor + ": not all back on after the scene, jetpack abilities not given back")
+		return
+	endif
+	int i = 0
+	while i < aiSpellIDs.Length
+		Spell s = Game.GetForm(aiSpellIDs[i]) as Spell
+		if s && !akActor.HasSpell(s)
+			akActor.AddSpell(s, false)
+		endif
+		i += 1
+	endwhile
+EndFunction

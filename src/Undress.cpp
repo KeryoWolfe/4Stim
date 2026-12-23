@@ -33,6 +33,8 @@ namespace Undress
 			std::uint64_t              handled = 0;  // bit (slot - 30): already taken off (or asked to)
 			std::vector<std::uint32_t> items;        // what was taken off, to put back on
 			std::vector<std::uint32_t> always;       // of those, what comes back whatever bRedress says (a jetpack)
+			std::vector<std::uint32_t> abilities;    // jetpack abilities taken away for the scene (TakeOffJetpacks)
+			std::vector<std::uint32_t> wornAtStart;  // what they wore then: the abilities come back once it's all on again
 			bool                       leftoversLogged = false;  // what a full undress left on, logged once
 		};
 
@@ -165,27 +167,46 @@ namespace Undress
 		// actor with no gravity always is, and nothing in the input reaches
 		// it. A condition doesn't stop it (the Gutsy Thruster / Workshop Plus
 		// fix found that); the item has to come off. Main thread.
-		std::vector<std::uint32_t> JetpackItems(RE::Actor* a_actor)
+		struct Jetpacks
 		{
-			std::vector<std::uint32_t> items;
+			std::vector<std::uint32_t> items;      // worn items whose enchantment gives one
+			std::vector<std::uint32_t> abilities;  // ability spells that give one (a script hands it out:
+			                                       // the owner's Gutsy Thruster / Workshop Plus flight fix)
+		};
+
+		Jetpacks JetpackSources(RE::Actor* a_actor)
+		{
+			Jetpacks found;
 			const auto list = a_actor ? a_actor->GetActiveEffectList() : nullptr;
 			if (!list) {
-				return items;
+				return found;
 			}
 			const auto worn = WornIn(a_actor, 0xFFFFFFFF);
 			for (const auto& effect : list->data) {
-				if (!effect || !effect->effect || !effect->effect->effectSetting || !effect->source) {
+				if (!effect || !effect->effect || !effect->effect->effectSetting) {
 					continue;
 				}
 				if (effect->effect->effectSetting->data.archetype.get() != RE::EffectArchetypes::ArchetypeID::kJetpack) {
 					continue;
 				}
-				const auto id = effect->source->GetFormID();
-				if (std::ranges::find(worn, id) != worn.end() && std::ranges::find(items, id) == items.end()) {
-					items.push_back(id);
+				const auto spell = effect->spell;
+				const auto source = effect->source;
+				REX::INFO("Undress: {:08X} has a jetpack effect {:08X} from spell {:08X} (type {}), source {:08X}", a_actor->GetFormID(),
+					effect->effect->effectSetting->GetFormID(), spell ? spell->GetFormID() : 0, spell ? static_cast<int>(spell->GetSpellType()) : -1,
+					source ? source->GetFormID() : 0);
+				if (source && std::ranges::find(worn, source->GetFormID()) != worn.end()) {
+					if (std::ranges::find(found.items, source->GetFormID()) == found.items.end()) {
+						found.items.push_back(source->GetFormID());
+					}
+				} else if (spell && spell->GetSpellType() == RE::MagicSystem::SpellType::kAbility) {
+					if (std::ranges::find(found.abilities, spell->GetFormID()) == found.abilities.end()) {
+						found.abilities.push_back(spell->GetFormID());
+					}
+				} else {
+					REX::WARN("Undress: {:08X}'s jetpack effect comes from neither a worn item nor an ability: left on", a_actor->GetFormID());
 				}
 			}
-			return items;
+			return found;
 		}
 
 		std::string SlotList(std::uint32_t a_mask)
@@ -455,7 +476,24 @@ namespace Undress
 		}
 	}
 
-	// A jetpack (JetpackItems) comes off as actors join a scene, whatever the
+	// The jetpack abilities TakeOffJetpacks took away, back once what the
+	// actor wore then is all on again (FourStimUndress.GiveAbilities waits for
+	// it): with bRedress off and the backpack left off, the ability stays
+	// away, and the backpack's own script gives it back when it goes on.
+	void GiveAbilitiesBack(std::uint32_t a_id, const State& a_state)
+	{
+		if (a_state.abilities.empty()) {
+			return;
+		}
+		if (const auto vm = FourStim::GetVM()) {
+			std::vector<std::int32_t> spells(a_state.abilities.begin(), a_state.abilities.end());
+			std::vector<std::int32_t> worn(a_state.wornAtStart.begin(), a_state.wornAtStart.end());
+			RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> callback;
+			Compat::DispatchStaticCall(vm, "FourStimUndress"sv, "GiveAbilities"sv, callback, static_cast<std::int32_t>(a_id), spells, worn);
+		}
+	}
+
+	// A jetpack (JetpackSources) comes off as actors join a scene, whatever the
 	// undress settings say (OStim has no such thing: Skyrim has no jetpacks),
 	// and goes back on when the scene ends, bRedress or not.
 	void TakeOffJetpacks(const std::vector<std::uint32_t>& a_ids)
@@ -463,7 +501,25 @@ namespace Undress
 		F4SE::GetTaskInterface()->AddTask([a_ids]() {
 			for (const auto id : a_ids) {
 				const auto actor = RE::TESForm::GetFormByID<RE::Actor>(id);
-				auto       items = JetpackItems(actor);
+				auto       found = JetpackSources(actor);
+				if (!found.abilities.empty()) {
+					// An ability (a script hands it out): taken away now, given back
+					// once what they wore is all on again (FourStimUndress.GiveAbilities).
+					const auto worn = WornIn(actor, 0xFFFFFFFF);
+					{
+						std::scoped_lock lock(g_lock);
+						auto& state = g_states[id];
+						state.abilities.insert(state.abilities.end(), found.abilities.begin(), found.abilities.end());
+						state.wornAtStart = worn;
+					}
+					REX::INFO("Undress: {:08X} loses {} jetpack ability(ies) for the scene", id, found.abilities.size());
+					if (const auto vm = FourStim::GetVM()) {
+						std::vector<std::int32_t> spells(found.abilities.begin(), found.abilities.end());
+						RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> callback;
+						Compat::DispatchStaticCall(vm, "FourStimUndress"sv, "TakeAbilities"sv, callback, static_cast<std::int32_t>(id), spells);
+					}
+				}
+				auto& items = found.items;
 				if (items.empty()) {
 					continue;
 				}
@@ -698,6 +754,7 @@ namespace Undress
 				std::scoped_lock lock(g_lock);
 				if (const auto it = g_states.find(a_id); it != g_states.end()) {
 					always.assign(it->second.always.begin(), it->second.always.end());
+					GiveAbilitiesBack(a_id, it->second);
 				}
 				g_states.erase(a_id);
 			}
@@ -722,6 +779,7 @@ namespace Undress
 				return;
 			}
 			const bool all = g_config.redress || a_force;
+			GiveAbilitiesBack(a_id, it->second);
 			for (const auto item : it->second.items) {
 				// Without bRedress, only a jetpack 4Stim took off itself goes back on.
 				if (all || std::ranges::find(it->second.always, item) != it->second.always.end()) {
