@@ -94,6 +94,8 @@ cd 4Stim
 xmake build
 ```
 
+After that, `build.bat` in the repository's root does it all: `git pull`, the submodules, then `xmake build -r` (`build.bat quick` builds only what changed, `build.bat nopull` skips the pull); the window stays open with the result.
+
 The DLL lands in `build\windows\`. To have it copied straight into a mod manager or game folder, set `XSE_FO4_MODS_PATH` or `XSE_FO4_GAME_PATH` first. For Visual Studio, run `xmake project -k vsxmake`; for clangd, run `xmake project -k compile_commands`.
 
 ### Interface movies (SWF)
