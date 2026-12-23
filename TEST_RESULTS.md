@@ -195,3 +195,8 @@ need their logs with the current build).
 - Jetpack in a scene, again (2026-12-22, 8:14 PM): the player still hopped up to 165 units a few seconds into each scene and was put back (Player hold), and the backpack wasn't taken off: no "takes off what gives them a jetpack" line. With the owner's Gutsy Thruster / Workshop Plus flight fix installed, the jetpack effect comes from an ability spell a script adds, not from the backpack's enchantment, so the item check found nothing. Now abilities giving a jetpack are taken away for the scene too, and each jetpack effect found is logged.
 
 - Jetpack abilities in a scene **passed** (2026-12-22, owner): with the d7a96f9 build and FourStimUndress compiled, the Gutsy Thruster no longer fires in scenes (no hops) and works again afterwards. Log not kept (the game was restarted).
+
+- Owner, 2026-12-22:
+  - 4Affinity after sleeping with 4Stim's picker (4.8i) and the companions' bed in the furniture list: **passed**.
+  - No greetings in player scenes (2.32): **passed with companions** (none interrupted); still to check among non-companion NPCs in a populated place.
+  - Message box in a scene (2.30): treated as done until a Sim Settlements 2 notification turns up in a scene again (rare); not yet seen.
