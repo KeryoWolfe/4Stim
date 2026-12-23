@@ -200,3 +200,5 @@ need their logs with the current build).
   - 4Affinity after sleeping with 4Stim's picker (4.8i) and the companions' bed in the furniture list: **passed**.
   - No greetings in player scenes (2.32): **passed with companions** (none interrupted); still to check among non-companion NPCs in a populated place.
   - Message box in a scene (2.30): treated as done until a Sim Settlements 2 notification turns up in a scene again (rare); not yet seen.
+
+- Owner, 2026-12-22: save and load mid-scene passed in the early phases; combat ending a scene works. Cell transitions (11) still to test. fTransitionLead stays at OStim's 0 (the flash came with the jetpack, now handled). The 15 updated OStim scenes were reconverted (AnimBridge).

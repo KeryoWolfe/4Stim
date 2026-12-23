@@ -1,12 +1,14 @@
 <#
 Packages a 4Stim build for testers: one mod-manager archive,
 
-  4Stim-<version>.zip  the framework (plugin, settings, data, HUD, icons,
-                       sounds, scripts), the test animation pack and the
-                       Equip Objects add-on (strap-ons and tongues,
-                       Optional\4Stim Equip Objects in this repository)
-                       together, one mod to install (owner, 18 November
-                       2026; until then three archives)
+  4Stim-<version>.zip  a FOMOD installer (owner, 22 December 2026): the
+                       framework (plugin, settings, data, HUD, icons,
+                       sounds, scripts) always, and, ticked by default, the
+                       test animation pack and the Equip Objects add-on
+                       (strap-ons and tongues, Optional\4Stim Equip Objects
+                       in this repository), and, unticked, the 4Affinity
+                       example when it's packaged. -NoFomod writes the old
+                       single mod (everything but 4Affinity, no installer).
 
 and, when its script has been compiled, the API example mod,
 
@@ -48,7 +50,8 @@ param(
         "D:\Naked Commonwealth\overwrite\Scripts",
         "G:\SteamLibrary\steamapps\common\Fallout 4\Data\Scripts",
         "D:\Naked Commonwealth\mods\4Stim Core\Scripts"),
-    [string]   $Out = ""
+    [string]   $Out = "",
+    [switch]   $NoFomod
 )
 
 $ErrorActionPreference = "Stop"
@@ -237,7 +240,73 @@ Write-Host "4Stim $tag"
 # Equip Objects add-on together, one mod to install. Their files don't
 # overlap; were one to, the framework's would win.
 $all = New-List
-foreach ($list in $core, $anims, $equip) { foreach ($e in $list) { [void]$all.Add($e) } }
+if ($NoFomod) {
+    foreach ($list in $core, $anims, $equip) { foreach ($e in $list) { [void]$all.Add($e) } }
+} else {
+    # A FOMOD installer (MO2, Vortex): each part in its own folder, picked in
+    # fomod\ModuleConfig.xml.
+    $parts = @(@("00 4Stim", $core), @("10 Test Animations", $anims), @("20 Equip Objects", $equip))
+    if ($affinity.Count) { $parts += , @("30 4Affinity", $affinity) }
+    foreach ($part in $parts) { foreach ($e in $part[1]) { [void]$all.Add(@($e[0], ($part[0] + '/' + $e[1]))) } }
+    $fomodDir = Join-Path ([System.IO.Path]::GetTempPath()) "4Stim-fomod-$tag"
+    New-Item -ItemType Directory -Force -Path $fomodDir | Out-Null
+    $info = @"
+<?xml version="1.0" encoding="utf-8"?>
+<fomod>
+  <Name>4Stim</Name>
+  <Author>KeryoWolfe</Author>
+  <Version>$version</Version>
+  <Description>A port of OStim NG to Fallout 4. Needs F4SE and MCM.</Description>
+  <Website>https://github.com/KeryoWolfe/4Stim</Website>
+  <Groups><element>Animation</element></Groups>
+</fomod>
+"@
+    $affinityPlugin = ""
+    if ($affinity.Count) {
+        $affinityPlugin = @"
+          <plugin name="4Affinity (example add-on)">
+            <description>An example mod for 4Stim's Papyrus API: companions offer a scene when their affinity reaches a new level, after a passed romance check, and after sleeping (the higher the affinity, the likelier). It has its own MCM page. Optional; it can also be installed later from its own archive.</description>
+            <files><folder source="30 4Affinity" destination="" priority="0" /></files>
+            <typeDescriptor><type name="Optional" /></typeDescriptor>
+          </plugin>
+"@
+    }
+    $config = @"
+<?xml version="1.0" encoding="utf-8"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://qconsulting.ca/fo3/ModConfig5.0.xsd">
+  <moduleName>4Stim $version</moduleName>
+  <requiredInstallFiles>
+    <folder source="00 4Stim" destination="" priority="0" />
+  </requiredInstallFiles>
+  <installSteps order="Explicit">
+    <installStep name="Options">
+      <optionalFileGroups order="Explicit">
+        <group name="Add-ons" type="SelectAny">
+          <plugins order="Explicit">
+            <plugin name="Test Animations">
+              <description>OStim's base animations and scene files, converted for Fallout 4, and 4Stim's test scenes. Without them (or another scene pack) 4Stim has nothing to play.</description>
+              <files><folder source="10 Test Animations" destination="" priority="0" /></files>
+              <typeDescriptor><type name="Recommended" /></typeDescriptor>
+            </plugin>
+            <plugin name="Equip Objects">
+              <description>Strap-ons and tongues for the scenes that use them (OStim's equip objects).</description>
+              <files><folder source="20 Equip Objects" destination="" priority="0" /></files>
+              <typeDescriptor><type name="Recommended" /></typeDescriptor>
+            </plugin>
+$affinityPlugin
+          </plugins>
+        </group>
+      </optionalFileGroups>
+    </installStep>
+  </installSteps>
+</config>
+"@
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText((Join-Path $fomodDir "info.xml"), $info, $utf8)
+    [System.IO.File]::WriteAllText((Join-Path $fomodDir "ModuleConfig.xml"), $config, $utf8)
+    [void]$all.Add(@((Join-Path $fomodDir "info.xml"), "fomod/info.xml"))
+    [void]$all.Add(@((Join-Path $fomodDir "ModuleConfig.xml"), "fomod/ModuleConfig.xml"))
+}
 Write-Zip (Join-Path $Out "4Stim-$tag.zip") $all
 if ($affinity.Count) { Write-Zip (Join-Path $Out "4Affinity-$tag.zip") $affinity }
 $readme = if ($Stage -eq "beta") { "docs\BETA.md" } else { "docs\ALPHA.md" }
