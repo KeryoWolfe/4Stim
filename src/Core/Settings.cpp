@@ -292,6 +292,7 @@ namespace Core
 		{ "futausemaleexcitement", [](const std::string& value) { ActorProperties::Settings().futaUseMaleExcitement = std::stoi(value) != 0; } },
 		{ "futausemaleclimax", [](const std::string& value) { ActorProperties::Settings().futaUseMaleClimax = std::stoi(value) != 0; } },
 		{ "bdisablepenisbend", [](const std::string& value) { PenisBend::Settings().disabled = std::stoi(value) != 0; } },
+		{ "bscenepenisbend", [](const std::string& value) { PenisBend::Settings().useSceneBend = std::stoi(value) != 0; } },
 		{ "fpenisbendstep", [](const std::string& value) { PenisBend::Settings().stepDegrees = std::clamp(std::stof(value), -45.0F, 45.0F); } },
 		{ "spenisbendnode", [](const std::string& value) { ReadPenisBendList("spenisbendnode", value); } },
 		{ "spenisbendup", [](const std::string& value) { ReadPenisBendList("spenisbendup", value); } },
@@ -524,7 +525,8 @@ namespace Core
 		HUD::SetNavigationKeys({ g_settings.navUpKey, g_settings.navDownKey, g_settings.navLeftKey, g_settings.navRightKey,
 			g_settings.navYesKey, g_settings.navToggleKey });
 		const auto& pb = PenisBend::Settings();
-		REX::INFO("Settings: penis bend {}, {} degree(s) per step over {} node(s) from {}, axis {}; erections {}", pb.disabled ? "off" : "on", pb.stepDegrees, pb.nodes.size(),
+		REX::INFO("Settings: penis bend {} ({}), {} degree(s) per step over {} node(s) from {}, axis {}; erections {}", pb.disabled ? "off" : "on",
+			pb.useSceneBend ? "the scene's, the animation's and the Align tab's" : "the Align tab's only, and flaccid", pb.stepDegrees, pb.nodes.size(),
 			pb.nodes.empty() ? std::string{} : pb.nodes.front(), "xyz"[pb.axis],
 			Erection::Settings().enabled ? "on" : "off");
 		const auto& eyes = EyeLook::Settings();

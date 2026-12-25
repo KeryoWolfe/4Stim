@@ -185,8 +185,13 @@ namespace PenisBend
 			// its physics off) takes TNG's flaccid pose (sPenisFlaccid).
 			// An aimed animation (4StimPenisAim) gets no scene bend on top: only
 			// the player's own from the Align tab, and the annotations'.
-			const float steps = state.aimed && !state.fromAlignment ? 0.0F : state.steps;
-			float       total = std::clamp(std::round(steps + static_cast<float>(state.offset)), -10.0F, 9.0F);
+			// Without bScenePenisBend (the default) a scene's and an animation's
+			// bends are left out too, apart from -10, flaccid: converted
+			// animations carry the penis's own pose.
+			const bool  sceneBends = g_config.useSceneBend && !state.aimed;
+			const float steps = state.fromAlignment ? state.steps : state.steps <= -10.0F ? -10.0F : sceneBends ? state.steps : 0.0F;
+			const float offset = state.offset <= -10 ? -10.0F : (g_config.useSceneBend || state.fromAlignment) ? static_cast<float>(state.offset) : 0.0F;
+			float       total = std::clamp(std::round(steps + offset), -10.0F, 9.0F);
 			Erection::SetBend(id, static_cast<int>(total));
 			bool flaccidPose = false;
 			if (total <= -10.0F) {

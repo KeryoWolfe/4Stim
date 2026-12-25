@@ -61,6 +61,8 @@ As in OStim, alignments are saved per **set of actors**, scene and role, to `Doc
 
 ## Penis bend
 
+**By default only the Align tab's bend is used** (`bScenePenisBend=0`, a departure from OStim, owner, 25 December 2026): the bends written into scene files and animations were made for Skyrim's straight SoS schlong, while animations converted for Fallout 4 carry the penis's own pose, and the scene's bend on top threw it off its target in a lot of scenes that line up in the converter's preview. A bend of -10 (flaccid) still counts from anywhere. With `bScenePenisBend=1`, OStim's way:
+
 As OStim's schlong bending: each role can have the penis bent up or down, in Schlongs of Skyrim's steps from -9 to +9, so it lines up with the partner. The bend comes from the Align tab (saved as `sosBend`), else the scene file (`penisBend`, or OStim's `sosBend` / `tngBend`), and an animation can add to it for a moment with the `4StimBendSoS.<steps>` annotation (OStim's `OStimBendSoS`; `4StimResetSoS` ends it, and so does the next scene).
 
 **Aimed animations.** AnimBridge can aim the penis when it converts an OStim pack: for every frame of a sex action it bends the whole `Penis_00` to `Penis_05` chain toward the partner's target (`Vagina_00`, `Anus_00`, or the mouth: `Tongue_02`), most at the base and a little at each joint, as TNG's poses curve the shaft. Those animations carry the `4StimPenisAim` annotation, and AnimBridge leaves out their `OStimBendSoS` / `OStimResetSoS` ones. On such an animation the scene file's bend (`penisBend`, `sosBend`, `tngBend`) is left out, since it was written for SoS's straight schlong and would only bend the aimed shaft off target; a bend you set in the Align tab still counts, as do `4StimBendSoS` annotations. It lasts until the next scene.
@@ -70,6 +72,7 @@ OStim plays SoS's bend animations (`SOSBend<n>`); TNG answers them with its own 
 | Setting | Default | Meaning |
 |---|---|---|
 | `SetSchlongBending` | 0 | 1 = no bending (OStim's setting, the same way round). |
+| `bScenePenisBend` | 0 | 0 = only the Align tab's bend (and -10, flaccid, from anywhere); 1 = also the scene files' and animations' bends, as OStim. |
 | `fPenisBendStep` | 7.2 | The whole bend per step, in degrees (TNG's full bend is about 65 degrees at 9). Negative if + bends it down. |
 | `sPenisBendNode` | `Penis_01_Offset` to `Penis_05_Offset` | The skeleton nodes turned, base first, as a comma list (another skeleton's; one node, such as ZeX's `Penis_Offset` for the whole package, takes the whole bend). |
 | `sPenisBendUp` / `sPenisBendDown` | `0.657,0.139,0.136,0.067,0` / `0.834,0.049,0,0.055,0.062` | Each node's share of a bend up / down. |

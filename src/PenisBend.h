@@ -28,6 +28,15 @@ namespace PenisBend
 	struct Config
 	{
 		bool        disabled = false;            // OStim's SetSchlongBending: 1 = no bending
+		// 4Stim: bScenePenisBend. 0 (default): the bends written into scene
+		// files and animations (penisBend / sosBend / tngBend, 4StimBendSoS /
+		// OStimBendSoS) are left out, apart from -10 (flaccid); only the
+		// Align tab's bend turns the penis. They were written for Skyrim's
+		// straight SoS schlong; converted animations carry the penis's own
+		// pose, and the scene's bend on top threw it off its target (the
+		// owner, 25 December 2026: "a LOT of animations are not lining up",
+		// while they line up in the converter's preview). 1 = OStim's way.
+		bool        useSceneBend = false;
 		float       stepDegrees = 7.2F;          // 4Stim: fPenisBendStep, the whole bend per step (TNG's full bend, about 65 degrees, over 9 steps; negative bends the other way)
 		// 4Stim: sPenisBendNode, the nodes turned, base first (a comma list);
 		// sPenisBendUp / sPenisBendDown, each node's share of the bend up /
