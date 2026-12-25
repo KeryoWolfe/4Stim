@@ -223,7 +223,7 @@ namespace Core
 				// the controller stands on and how much it collides with.
 				(void)offController;
 				(void)offDrawn;
-				{
+				if (g_settings.logDiagnostics) {
 					entry.last = now;
 					++entry.count;
 					const auto support = controller->supportBody.get();

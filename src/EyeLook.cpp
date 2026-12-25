@@ -1,5 +1,7 @@
 #include "EyeLook.h"
 
+#include "Core/Core.h"
+
 #include <functional>
 
 #include <algorithm>
@@ -119,7 +121,7 @@ namespace EyeLook
 		if (it == g_states.end()) {
 			it = g_states.emplace(a_id, State{}).first;
 		}
-		if (it->second.up != a_up || it->second.left != a_left) {
+		if ((it->second.up != a_up || it->second.left != a_left) && Core::g_settings.logDiagnostics) {
 			REX::INFO("Eyes: {:08X} look up {}, left {}", a_id, a_up, a_left);
 		}
 		it->second.up = a_up;

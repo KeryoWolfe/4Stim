@@ -97,7 +97,7 @@ namespace Core
 				++t.frames;
 				t.time += a_seconds;
 				if (t.time >= 2.0F) {
-					if (t.lines < 10) {
+					if (t.lines < 10 && g_settings.logDiagnostics) {
 						++t.lines;
 						REX::INFO("Shake watch: {:08X} in \"{}\", {} frames: reference up to {:.2f} off its spot, steps up to {:.2f}, {} turn(s) back; drawn root up to {:.2f} off, steps up to {:.2f}, {} turn(s) back; heading up to {:.3f} deg off, steps up to {:.4f} deg, {} reversal(s); drawn root turns up to {:.4f} deg a frame",
 							id, active.sceneID, t.frames, t.locOffMax, t.locStepMax, t.locTurns, t.rootOffMax, t.rootStepMax, t.rootTurns, t.headOffMax * 180.0F / PI_F,
@@ -193,7 +193,7 @@ namespace Core
 					// November, with no chatter heard), so it's only noted.
 					if (idle && !ours) {
 						REX::WARN("Scene check: {:08X} in \"{}\" a second after it played: {}", id, active.sceneID, what);
-					} else {
+					} else if (g_settings.logDiagnostics || actor->GetWeaponMagicDrawn()) {
 						REX::INFO("Scene check: {:08X} in \"{}\": {}", id, active.sceneID, what);
 					}
 				}
@@ -358,7 +358,9 @@ namespace Core
 		++hold.frames;
 		hold.time += a_seconds;
 		if (hold.time >= 5.0F) {
-			REX::INFO("Player hold: \"{}\": {} of {} frame(s) put back on the spot (up to {:.2f} off)", hold.sceneID, hold.fixes, hold.frames, hold.maxFix);
+			if (g_settings.logDiagnostics || hold.maxFix > 50.0F) {
+				REX::INFO("Player hold: \"{}\": {} of {} frame(s) put back on the spot (up to {:.2f} off)", hold.sceneID, hold.fixes, hold.frames, hold.maxFix);
+			}
 			hold.time = 0.0F;
 			hold.fixes = 0;
 			hold.frames = 0;

@@ -201,6 +201,8 @@ namespace Core
 		float         furnitureRadius = 1600.0F; // how far from the player to look for furniture (OStim's SetFurnitureSearchDistance 15)
 		float         furnitureHeight = 100.0F;  // and how far up or down
 		bool          logFurniture = false;      // log every candidate object when looking
+		bool          logDiagnostics = false;    // bLogDiagnostics: the routine every-few-seconds reports (shake / collision watch,
+		                                         // player hold, scene checks, excitement steps, eyes, animation events); warnings always
 		// OStim's furniture settings: use furniture at all (SetEnableFurniture),
 		// ask where (SetSelectFurniture; off: the nearest piece, as OStim),
 		// and put back the clutter a furniture scene knocked about

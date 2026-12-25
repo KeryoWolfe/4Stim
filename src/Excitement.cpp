@@ -6,6 +6,7 @@
 #include <unordered_map>
 
 #include "Actions.h"
+#include "Core/Core.h"
 #include "StimOverrides.h"
 
 namespace Excitement
@@ -102,8 +103,10 @@ namespace Excitement
 			}
 			state.base = base * speedMod;
 			state.ceiling = std::min(ceiling, 100.0F);
-			REX::INFO("Excitement: {:08X} in \"{}\" speed {}: +{:.2f}/s up to {:.0f} (now {:.1f})",
-				a_ids[role], a_scene.id, a_speed + 1, Rate(state), state.ceiling, state.excitement);
+			if (Core::g_settings.logDiagnostics) {
+				REX::INFO("Excitement: {:08X} in \"{}\" speed {}: +{:.2f}/s up to {:.0f} (now {:.1f})",
+					a_ids[role], a_scene.id, a_speed + 1, Rate(state), state.ceiling, state.excitement);
+			}
 		}
 	}
 
@@ -157,7 +160,9 @@ namespace Excitement
 			// A log line every 25 points, to follow it without the HUD.
 			if (const int step = static_cast<int>(s.excitement) / 25; step != s.logged) {
 				s.logged = step;
-				REX::INFO("Excitement: {:08X} at {:.0f}", id, s.excitement);
+				if (Core::g_settings.logDiagnostics) {
+					REX::INFO("Excitement: {:08X} at {:.0f}", id, s.excitement);
+				}
 			}
 			if (s.excitement >= 100.0F) {
 				s.excitement = 100.0F;

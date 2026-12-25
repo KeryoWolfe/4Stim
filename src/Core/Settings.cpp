@@ -256,6 +256,7 @@ namespace Core
 		{ "ffurnitureradius", [](const std::string& value) { g_settings.furnitureRadius = std::stof(value); } },
 		{ "ffurnitureheight", [](const std::string& value) { g_settings.furnitureHeight = std::stof(value); } },
 		{ "blogfurniture", [](const std::string& value) { g_settings.logFurniture = std::stoi(value) != 0; } },
+		{ "blogdiagnostics", [](const std::string& value) { g_settings.logDiagnostics = std::stoi(value) != 0; } },
 		{ "setenablefurniture", [](const std::string& value) { g_settings.useFurniture = std::stoi(value) != 0; } },
 		{ "setbedrealignment", [](const std::string& value) { Furniture::Settings().bedRealignment = std::stof(value); } },
 		{ "bedoffset", [](const std::string& value) { Furniture::Settings().bedOffset = std::stof(value); } },
@@ -537,6 +538,7 @@ namespace Core
 		REX::INFO("Settings: furniture {} within {} (height {}), {}, clutter reset {} ({}), log {}", g_settings.useFurniture ? "on" : "off",
 			g_settings.furnitureRadius, g_settings.furnitureHeight, g_settings.selectFurniture ? "asked" : "the nearest", g_settings.resetClutter ? "on" : "off",
 			g_settings.resetClutterRadius, g_settings.logFurniture ? "on" : "off");
+		REX::INFO("Settings: routine diagnostics in the log {}", g_settings.logDiagnostics ? "on" : "off (bLogDiagnostics=0: warnings only)");
 		const auto& ex = Excitement::Settings();
 		REX::INFO("Settings: excitement {}, x{} male / x{} female, decay {}/s after {}s, climax scenes {}, end on climax: player {} male {} female {} all {} NPC scenes {} (after {}s)",
 			ex.enabled ? "on" : "off", ex.maleMult, ex.femaleMult, ex.decayRate, ex.decayGrace, ex.climaxScenes,
