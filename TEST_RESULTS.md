@@ -202,3 +202,5 @@ need their logs with the current build).
   - Message box in a scene (2.30): treated as done until a Sim Settlements 2 notification turns up in a scene again (rare); not yet seen.
 
 - Owner, 2026-12-22: save and load mid-scene passed in the early phases; combat ending a scene works. Cell transitions (11) still to test. fTransitionLead stays at OStim's 0 (the flash came with the jetpack, now handled). The 15 updated OStim scenes were reconverted (AnimBridge).
+
+- Threesome, Nora not animating (2026-12-24, 11:55 PM): every PlayIdle reported ok for all three, but Nora (21001735) stayed in one pose: the scene check showed her with her weapon out and no idle the whole scene, and the scene guard gave up putting it away after 3 tries. She wears the Gutsy backpack with the flight fix's jetpack ability, which 4Stim had just taken away (0.3 s before she drew). Now jetpacks are only taken from the player (the only one who presses jump).

@@ -550,8 +550,16 @@ namespace Undress
 	{
 		// A new scene: steps left from the last one won't happen.
 		std::erase_if(g_timed, [&](const Timed& t) { return std::ranges::find(a_ids, t.actor) != a_ids.end(); });
+		// Only the player's jetpack: it fires on the jump button, which only
+		// the player presses; an NPC's never fires in a scene. Taking an NPC's
+		// away did harm (the owner's log, 24 December: Nora, wearing the Gutsy
+		// backpack with the flight fix's ability, drew her weapon a moment
+		// after losing it and stayed in the drawn pose for the whole scene).
 		if (a_start) {
-			TakeOffJetpacks(a_ids);
+			const auto player = RE::PlayerCharacter::GetSingleton()->GetFormID();
+			if (std::ranges::find(a_ids, player) != a_ids.end()) {
+				TakeOffJetpacks({ player });
+			}
 		}
 		if (!g_config.enabled) {
 			return;
