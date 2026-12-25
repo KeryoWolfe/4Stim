@@ -42,8 +42,8 @@ stops if anything is missing and warns about anything that looks older than
 its source.
 #>
 param(
-    [ValidateSet("alpha", "beta")]
-    [string]   $Stage        = "beta",
+    [ValidateSet("alpha", "beta", "release")]
+    [string]   $Stage        = "release",
     [string]   $CoreMod      = "D:\Naked Commonwealth\mods\4Stim Core",
     [string]   $TestAnimsMod = "D:\Naked Commonwealth\mods\4Stim Test Anims",
     [string]   $AffinityMod = "D:\Naked Commonwealth\mods\4Affinity",
@@ -63,7 +63,9 @@ $Repo = Split-Path -Parent $PSScriptRoot
 if (-not $Out) { $Out = Join-Path $Repo "release" }
 
 $version = (Select-String -Path (Join-Path $Repo "xmake.lua") -Pattern 'set_version\("([^"]+)"\)').Matches[0].Groups[1].Value
-$tag = "$version-$Stage"
+# A public release (1.0.0 on Nexus Mods, owner, 25 December 2026) has no
+# stage in its name: 4Stim-1.0.0.zip.
+$tag = if ($Stage -eq "release") { $version } else { "$version-$Stage" }
 $Scripts = @("FourStim", "FourStimScene", "FourStimMenu", "FourStimUndress", "FourStimPhysics", "FourStimErection", "FourStimFurniture",
     "FourStimMCM", "FourStimOptions",
     # OStim's API scripts (docs\API.md)
@@ -222,6 +224,10 @@ if ($affinityPex) {
 }
 
 # Provenance check: nothing forbidden in any archive.
+# GPL-3, as OStim NG: the licence goes with the framework (and the source is
+# on GitHub, named in the read-me).
+Add-File $core (Need (Join-Path $Repo "LICENSE") "LICENSE") "4Stim - LICENSE.txt"
+Add-File $core (Need (Join-Path $Repo "docs\RELEASE.md") "docs\RELEASE.md") "4Stim - ReadMe.md"
 foreach ($pair in @(@("4Stim", $core), @("TestAnims", $anims), @("EquipObjects", $equip), @("4Affinity", $affinity))) {
     foreach ($e in $pair[1]) {
         if ($e[1] -match $Forbidden) { $problems += "$($pair[0]): $($e[1]) is not allowed in a package (SOURCE_AUDIT.md)" }
@@ -298,7 +304,7 @@ if ($NoFomod) {
 }
 Write-Zip (Join-Path $Out "4Stim-$tag.zip") $all
 if ($affinity.Count) { Write-Zip (Join-Path $Out "4Affinity-$tag.zip") $affinity }
-$readme = if ($Stage -eq "beta") { "docs\BETA.md" } else { "docs\ALPHA.md" }
+$readme = switch ($Stage) { "release" { "docs\RELEASE.md" } "beta" { "docs\BETA.md" } default { "docs\ALPHA.md" } }
 Copy-Item -LiteralPath (Join-Path $Repo $readme) -Destination (Join-Path $Out "4Stim-$tag-ReadMe.md") -Force
 if ($skippedContent) { Write-Host ("Left out (vampire / tailjob): {0} file(s)" -f $skippedContent.Count) }
 Write-Host "Read-me: 4Stim-$tag-ReadMe.md"

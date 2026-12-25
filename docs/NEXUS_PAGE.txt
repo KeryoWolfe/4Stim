@@ -1,0 +1,58 @@
+[center][size=6][b]4Stim[/b][/size]
+[size=3]An OStim-style scene framework for Fallout 4: a port of OStim NG[/size][/center]
+
+[size=4][b]What it is[/b][/size]
+4Stim brings [url=https://github.com/VersuchDrei/OStimNG]OStim NG[/url]'s scene framework to Fallout 4. Pick someone (or several people), pick where, and a scene starts: move between positions on the HUD, or let auto mode run it. Wherever Fallout 4 allows, it does what OStim NG does, with OStim's settings, scene format and Papyrus API, so OStim scene packs can be converted and add-ons ported.
+
+[list]
+[*]Scenes for two, three or more actors, with the player or between NPCs, several at once
+[*]Furniture: beds, chairs, tables, walls and more, found around you
+[*]Navigation HUD, auto mode, excitement and climaxes, expressions, moaning and talking
+[*]Undressing and redressing, strap-ons and tongues, erections and penis aiming (ZeX bones)
+[*]Alignment tab to fit scenes to your characters
+[*]Settings in MCM, in 4Stim.ini, and optionally in F4SE Menu Framework
+[*]OStim NG's Papyrus and native APIs for add-on authors
+[/list]
+
+[size=4][b]Requirements[/b][/size]
+[list]
+[*][b]Fallout 4 1.11.240[/b] (Steam) with [url=https://f4se.silverlock.org/]F4SE[/url] and Address Library for F4SE Plugins
+[*]Experimental: 1.10.163, 1.10.984 and other 1.11 versions through [url=https://www.nexusmods.com/fallout4/mods/108394]Runtime Database[/url]
+[*]Recommended: [url=https://www.nexusmods.com/fallout4/mods/21497]Mod Configuration Menu[/url], a crash logger
+[*]Optional: [url=https://www.nexusmods.com/fallout4/mods/105090]F4SE Menu Framework[/url], [url=https://www.nexusmods.com/fallout4/mods/12631]LooksMenu[/url] (BodyTalk / Atomic Muscle erections), A-Body with FO4 Faster HDT-SMP, the High Heels System, a skeleton with ZeX's penis bones, True Wasteland Body (strap-on), Intiface Central and a toy
+[/list]
+
+[size=4][b]Installing[/b][/size]
+Remove any older 4Stim first (including anything copied into Data by hand). Install the archive with Mod Organizer 2 or Vortex: the installer always installs the framework, and offers OStim's base animations and the strap-ons and tongues (both ticked). Enable [b]4Stim.esl[/b], [b]4StimTestAnims.esp[/b] and, if you want them, [b]4Stim - Equip Objects.esp[/b], then build "4Stim OStim Strap-On (TWB)" in BodySlide. Use a separate save or profile the first time.
+
+[b]Uninstalling:[/b] end any scene, save, remove the mod, load that save.
+
+[size=4][b]Playing[/b][/size]
+Up arrow starts a scene (hold it to start one alone); Shift + Up arrow starts one between NPCs. In a scene, the arrow keys and Enter (or the controller) drive the HUD; numpad +/- change the speed, numpad 0 toggles auto mode. The full key list is in the read-me.
+
+[size=4][b]Add-ons[/b][/size]
+[list]
+[*][b]4Affinity[/b] (separate download): companions offer a scene when their affinity reaches a new level, after a passed romance check, and after sleeping
+[/list]
+
+[size=4][b]Known problems[/b][/size]
+[list]
+[*]A short hitch the first time a scene plays (the game loading the animation)
+[*]Clipping, mostly in the animations themselves: the Align tab fixes a scene for your characters
+[*]First person isn't supported in scenes yet
+[*]FO4 Faster HDT-SMP can freeze the game for seconds at scene start and end with many SMP actors; don't run two SMP plugins at once
+[*]An NPC who keeps a weapon drawn doesn't animate: start once they've put it away
+[/list]
+
+[size=4][b]Reporting a bug[/b][/size]
+Post in the Bugs tab with what you did and what happened, a screenshot if it's visible, and the logs [i]right after it happens[/i]: [b]Documents\My Games\Fallout4\F4SE\4Stim.log[/b] and [b]Logs\Script\Papyrus.0.log[/b] (after a crash, the crash log too), plus your body, physics, animation and AI mods.
+
+[size=4][b]Credits[/b][/size]
+[list]
+[*][b]OStim NG[/b] by VersuchDrei and its contributors, which 4Stim ports
+[*]OStim NG's base animations, converted for Fallout 4 and packaged with permission
+[*]F4SE by the F4SE team; CommonLibF4 and its contributors
+[*]Everyone who tested the alpha and beta
+[/list]
+
+4Stim is free software under the GNU GPL v3, as OStim NG. Source: [url=https://github.com/KeryoWolfe/4Stim]github.com/KeryoWolfe/4Stim[/url]

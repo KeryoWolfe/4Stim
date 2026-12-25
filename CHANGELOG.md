@@ -1,8 +1,10 @@
 # Changelog
 
-## 0.6.0 beta
+## 1.0.0 (first public release, Nexus Mods)
 
-Fixes and changes since the 0.5.0 beta, from its testers' reports.
+The first public release (owner, 25 December 2026): what was being tested as
+the 0.6.0 beta. Fixes and changes since the 0.5.0 beta, from its testers'
+reports and the owner's testing:
 
 - **Message boxes in a scene take their buttons**: a Sim Settlements 2 notification couldn't be dismissed with A during a scene. 4Stim's input layers (the scene's and the HUD's) let go while a message box is up and block again once it closes.
 - **Jump does nothing in a scene**: the scene turns jumping off, but the Gutsy robot backpack's thruster still fired on the jump button. The jump button (pressed, held, let go) is now taken out of the input in a player scene with no menu up; the HUD still sees it (A on a controller).

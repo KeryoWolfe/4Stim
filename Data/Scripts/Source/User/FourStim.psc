@@ -422,7 +422,7 @@ Function OpenNPCScenePicker(int aiTargetID) Global Native
 ; nothing. Not something OStim has.
 Function OpenScenePickerWith(Actor[] akCandidates, Actor[] akPicked, string asMetadataCSV) Global Native
 
-; True when OpenScenePickerWith is there (4Stim 0.6.0 or later). With an
+; True when OpenScenePickerWith is there (4Stim 1.0.0 or later). With an
 ; older 4Stim.dll the call fails and returns false: fall back then.
 bool Function HasScenePickerWith() Global Native
 
